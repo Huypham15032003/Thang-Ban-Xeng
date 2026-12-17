@@ -1,0 +1,7 @@
+/* Inner pages use a plain title in the normal document flow. */
+.has-page-heading .header-inner{position:sticky;top:0}
+.has-page-heading .loader-wrapper{display:none}
+.store-page-heading{background:#fff;padding:28px 0 8px}
+.store-page-heading h1{font-size:30px;line-height:1.35;color:var(--color-heading,#050b20);margin:0;max-width:100%;overflow-wrap:anywhere}
+.store-page-heading+.rts-section-gap{padding-top:24px}
+@media(max-width:767px){.store-page-heading{padding:20px 0 4px}.store-page-heading h1{font-size:25px}}

@@ -1,0 +1,81 @@
+.account-password-field { position: relative; margin-bottom: 18px; }
+.account-page-body .account-password-field input { min-width: 0; margin-bottom: 0; padding-right: 56px; }
+.account-password-field button { position: absolute; right: 3px; top: 3px; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--color-heading); font-size: 20px; line-height: 1; cursor: pointer; }
+.account-password-field button:hover { background: #eceff3; }
+.account-password-field button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.account-page-body .account-page .account-remember { display: flex; align-items: center; gap: 8px; margin: 0 0 18px; }
+.account-page-body .account-remember input { appearance: auto; width: 17px; height: 17px; margin: 0; accent-color: var(--color-primary); }
+.account-page button:disabled { cursor: wait; opacity: .65; }
+.account-nav { position: relative; margin-inline: 4px 10px; color: var(--color-heading); }
+.account-nav summary { cursor: pointer; display: flex; align-items: center; gap: 8px; list-style: none; font-weight: 700; white-space: nowrap; }
+.account-nav summary::-webkit-details-marker { display: none; }
+.account-nav summary img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
+.account-nav summary span { max-width: 130px; text-overflow: ellipsis; overflow: hidden; }
+.account-nav-menu { position: absolute; z-index: 20; top: calc(100% + 10px); right: 0; min-width: 170px; padding: 8px; background: #fff; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 8px 20px #050b201a; }
+.account-nav-menu a, .account-nav-menu button { display: block; width: 100%; padding: 5px 8px; border: 0; background: transparent; color: var(--color-heading); text-align: left; }
+.account-nav-menu a:hover, .account-nav-menu button:hover { background: #f6f6f6; }
+.account-entry[hidden], [data-account-link][hidden] { display: none !important; }
+.account-private-links { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 16px; }
+.account-private-links a, .account-order-link { text-decoration: underline; text-underline-offset: .2em; }
+.account-controls { display: grid; gap: 10px; margin-bottom: 16px; }
+.account-controls label { margin: 0; }
+.account-page-body .account-controls input { margin-bottom: 0; }
+.account-page .account-controls input[type="checkbox"] { width: 18px; height: 18px; vertical-align: middle; appearance: auto; }
+.account-page .account-controls select { width: 100%; min-height: 40px; }
+.account-page-body .account-page .account-orders { max-width: 920px; margin-inline: auto !important; }
+.account-order button, .account-page .account-secondary { max-width: 100%; }
+.account-order h4, .account-order h3 { overflow-wrap: anywhere; }
+.account-purchase { border: 1px solid #ca2d00; border-radius: 6px; background: var(--color-primary); color: #fff; padding: 10px 16px; }
+#cart-message { flex-basis: 100%; }
+@media (max-width: 767px) {
+  .account-nav summary span { max-width: 85px; }
+  .account-nav { margin-inline: 4px; }
+}
+
+
+.account-page [hidden] { display: none !important; }
+.account-switch { margin-top: 20px; margin-bottom: 0; }
+.account-switch button { background: none; border: 0; padding: 0; color: #c92b00; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.account-page .account-field-help { font-size: 13px; margin-top: -8px; }
+.account-google { margin-top: 24px; }
+.account-divider { display: flex; align-items: center; gap: 10px; color: #666; font-size: 13px; }
+.account-divider::before, .account-divider::after { content: ""; flex: 1; height: 1px; background: #e3e3e3; }
+#google-signin-button { min-width: 0; width: 100%; }
+#google-signin-status, #google-signin-error { font-size: 13px; margin: 10px 0 0; }
+.account-page #register-panel .rts__btn { min-height: 48px; }
+
+.account-payment-qr{display:block;max-width:300px;width:100%;height:auto;margin:20px 0}.account-order pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.8 monospace}.account-order details{margin:16px 0}.account-order details summary{cursor:pointer;font-weight:700}.account-order p{white-space:pre-line}
+
+.store-policies{padding:20px 0;display:grid;gap:12px}.store-policies details{color:#fff}.store-policies summary{cursor:pointer;font-size:14px}.store-policies p{white-space:pre-line;color:#ddd;font-size:13px;max-width:900px;margin:10px 0}.tab-pane p{white-space:pre-line}
+
+#register-password{width:100%;margin:0 auto 18px}.account-page #register-password + .account-field-help{margin-top:0}
+/* Compact account heading, shared by profile, cart and order routes. */
+.account-page-body .header-inner{position:sticky;top:0}
+.account-page-body .account-heading{background:#fff;padding:28px 0 8px}
+.account-page-body .account-heading .title{color:var(--color-heading);font-size:30px;line-height:1.3;margin:0}
+.account-page-body .rts-contact-page-form-area{padding-top:24px}
+@media(max-width:767px){.account-page-body .account-heading{padding:20px 0 4px}.account-page-body .account-heading .title{font-size:25px}}
+.account-page-body .loader-wrapper{display:none}
+
+.payment-panel{padding:28px 0;margin:24px 0;border-block:1px solid #e3e4e7;color:#171a20;font-variant-numeric:tabular-nums}
+.payment-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.account-page .payment-heading h3{font-size:26px;line-height:1.3;margin:0;letter-spacing:-.02em}
+.payment-status{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:20px;background:#f0f1f3;color:#454a54;font-size:13px;font-weight:600}
+.payment-status.pending{color:#923009;background:#fff0e8}.payment-status.pending::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;animation:payment-wait 2s ease-in-out infinite}
+.payment-status.paid{color:#176242;background:#eaf6ef}.payment-status.expired,.payment-status.cancelled{color:#8a2925;background:#fff0ee}
+.payment-panel .payment-intro,.payment-panel .payment-expiry,.payment-panel .payment-sync{font-size:14px;line-height:1.7;color:#535a65;max-width:70ch}
+.payment-grid{display:grid;grid-template-columns:minmax(200px,270px) minmax(0,1fr);gap:40px;align-items:start;margin:24px 0}
+.payment-visual{min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:12px}.payment-qr{display:block;width:100%;height:auto;aspect-ratio:27/32;object-fit:contain;background:#fff}
+.payment-details{margin:0;min-width:0}.payment-detail{padding:0 0 16px;margin-bottom:16px;border-bottom:1px solid #ebeced;min-width:0}.payment-detail:last-child{border:0;margin-bottom:0;padding-bottom:0}
+.payment-detail dt{font-size:13px;font-weight:400;color:#5a616b;margin-bottom:4px}.payment-detail dd{font-size:17px;font-weight:600;color:#161a20;margin:0;overflow-wrap:anywhere;user-select:all}
+.payment-detail dd.payment-amount{font-size:27px;line-height:1.4;color:#c52e00}.payment-detail .payment-button{margin-top:10px}
+.account-page .payment-button{display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:10px 16px;border:1px solid #d1d4d9;border-radius:8px;background:#fff;color:#20242b;font-family:inherit;font-size:14px;font-weight:600;line-height:1.4;cursor:pointer;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.account-page .payment-button:hover{background:#f4f5f6;border-color:#9a9fa8}.account-page .payment-button:disabled{opacity:.55;cursor:wait}.account-page .payment-button:focus-visible{outline:2px solid #b52a00;outline-offset:3px}
+.payment-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}.account-page .payment-cancel{color:#aa2920}.payment-notice{padding:16px;background:#fff4ed;border-radius:8px;color:#87310f;font-size:14px;line-height:1.75;max-width:70ch}
+.payment-panel .payment-actions .payment-button{width:auto}
+.payment-panel .payment-feedback{font-size:14px;color:#7e2e13;margin:12px 0 0;line-height:1.7}.payment-feedback:empty{display:none}.payment-image-error{font-size:13px;color:#a5241c;line-height:1.6}
+.payment-panel ::selection{background:#ffe0d0;color:#542109}.payment-panel a{ text-underline-offset:3px }
+@keyframes payment-wait{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.payment-status.pending::before{animation:none}}
+@media(max-width:600px){.payment-grid{grid-template-columns:minmax(0,1fr);gap:24px}.payment-visual{width:min(100%,270px);margin-inline:auto}.account-page .payment-heading h3{font-size:22px}.payment-panel{padding:24px 0}.payment-actions .payment-button{flex:1 1 150px}.payment-detail dd{font-size:16px}}
+@media(max-width:600px){.payment-page-body .sc-launcher{position:relative;width:48px;height:48px;padding:0;gap:0}.payment-page-body .sc-launcher>span:not(.sc-unread){position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.payment-page-body .sc-launcher .sc-unread{position:absolute;right:0;top:-8px}}

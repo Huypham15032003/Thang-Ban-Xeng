@@ -125,6 +125,14 @@ body:lang(vi) {
   margin-top: 24px;
 }
 
+:lang(vi) .hero-store-description{font-size:18px;line-height:1.75;color:#fff;max-width:38ch;margin:0 0 28px}
+:lang(vi) .adobe-shop [hidden]{display:none!important}
+:lang(vi) .adobe-shop .shopr-wrapper .content-area>p:first-child{font-size:13px;line-height:1.5}
+:lang(vi) .adobe-shop .shopr-wrapper .content-area .title{font-size:20px;line-height:1.4;margin:8px 0 20px}
+:lang(vi) .adobe-shop .shopr-wrapper .content-area>p:last-child{font-size:16px;line-height:1.6;padding-right:48px}
+.software-buy-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;list-style:none;padding:0;margin:40px 0 0}.software-buy-steps li{margin:0;padding:16px 0}.software-buy-steps i{display:block;font-size:32px;color:var(--color-primary)}.software-buy-steps h3{font-size:20px;line-height:1.4;margin:20px 0 10px}.software-buy-steps p{font-size:15px;line-height:1.75;margin:0;max-width:36ch}#hoi-dap .contact-form-area .account-secondary{display:inline-flex;align-items:center;min-height:44px;margin-top:16px;text-decoration:none}@media(max-width:991px){.software-buy-steps{grid-template-columns:1fr;gap:16px}}
+@media(max-width:767px){:lang(vi) .hero-store-description{font-size:15px;max-width:34ch}}
+
 
 .account-icon {
   display: inline-flex;

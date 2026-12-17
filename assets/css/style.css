@@ -14780,14 +14780,14 @@ header.header-three .sub-dropdown .submenu.third-lvl.base {
 
 .progress-wrap {
   position: fixed;
-  right: 30px;
-  bottom: 30px;
+  right: 24px;
+  bottom: 92px;
   height: 46px;
   width: 46px;
   cursor: pointer;
   display: block;
   border-radius: 50px;
-  z-index: 10000;
+  z-index: 1040;
   opacity: 1;
   visibility: hidden;
   transform: translateY(15px);
@@ -14799,6 +14799,10 @@ header.header-three .sub-dropdown .submenu.third-lvl.base {
   opacity: 1;
   visibility: visible;
   transform: translateY(0);
+}
+
+@media (max-width: 760px) {
+  .progress-wrap { right: 16px; bottom: 80px; }
 }
 
 .progress-wrap::after {
