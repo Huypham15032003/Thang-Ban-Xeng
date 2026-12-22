@@ -23,7 +23,7 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
     const index=amount(Number(page||1),1,100000), start=(index-1)*size;
     return {rows:rows.slice(start,start+size),page:index,more:rows.length>start+size,count:rows.length};
   };
-  const defaults={name:"Điểm Ảnh",logo:"",banner:"",marquee:"",popup:false,notice:"",zalo:"",telegram:"",facebook:""};
+  const defaults={name:"Thằng Bán Xẻng",logo:"",banner:"",marquee:"",popup:false,notice:"",zalo:"",telegram:"",facebook:""};
   const member=(s,id)=>s.members[id]||{balance:0,deposit:0,role:"User",discount:0,banned:false};
   const current=(s,id)=>s.members[id]??={...member(s,id)};
   const active=(s,id)=>{if(member(s,id).banned) fail("banned",403);};
@@ -42,7 +42,7 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
       sql("SELECT id,account_id,request_id,recipient,items,total,mode,status,created_at,updated_at FROM shop_orders ORDER BY created_at DESC").all(),
       sql("SELECT account_id,product_id,months,quantity FROM shop_cart_items ORDER BY product_id,months").all()
     ]);
-    const s={schema:1,version:0,orders:orders.results.map(o=>({...o,items:JSON.parse(o.items),
+    const s={schema:1,brandRevision:1,version:0,orders:orders.results.map(o=>({...o,items:JSON.parse(o.items),
       paidAt:purchased(o)?o.updated_at:null})),carts:{},members:{},wallet:[],inventory:[],logs:[],payment:{},appearance:defaults,vouchers:[]};
     for(const {account_id,...item} of cart.results) (s.carts[account_id]??=[]).push(item);
     return s;
@@ -57,6 +57,14 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
     const clear=await crypto.subtle.decrypt(parameters(bytes.slice(0,12)),key,bytes.slice(12));
     const state=JSON.parse(new TextDecoder().decode(clear));
     if(state.schema!==1) fail("store_unavailable",503);
+    // Apply the requested shop rename once to existing snapshots. The next
+    // normal conditional write persists it along with any other settings.
+    if(!state.brandRevision){
+      state.appearance={...defaults,...state.appearance,name:defaults.name};
+      for(const field of ["marquee","notice"])
+        state.appearance[field]=state.appearance[field].replaceAll("Điểm Ảnh",defaults.name);
+      state.brandRevision=1;
+    }
     return {state,etag:obj.etag};
   }
   const read=async()=> (await (cache??=load())).state;

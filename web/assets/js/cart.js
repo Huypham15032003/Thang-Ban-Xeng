@@ -260,7 +260,7 @@ export function setupCart(api) {
         el.dataset.fallback??=el.textContent;
         el.textContent=first?.description||el.dataset.fallback;
       }
-      if(document.querySelector(".ms-single-product_title"))document.title=name+" — Điểm Ảnh";
+      if(document.querySelector(".ms-single-product_title"))document.title=name+" — Thằng Bán Xẻng";
       for(const label of monthly){
         label.textContent=first?format.format(first.price):"—";
         const tag=label.parentElement.querySelector(".price-tag")||document.querySelector("[data-offer-term]");

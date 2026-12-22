@@ -1,3 +1,4 @@
+import "./branding.js";
 import {loadProducts,loadProvider} from "./inventory.js";
 import {supplierTab} from "./account-routes.js";
 import {openView, closeView} from "./operations.js";
@@ -22,7 +23,7 @@ function navigate(){
     if(tab.hash===(hash==="#nhat-ky"?"#cai-dat":hash)) tab.setAttribute("aria-current","page");
     else tab.removeAttribute("aria-current");
   }
-  document.title=title+" — Điểm Ảnh";
+  document.title=title+" — Thằng Bán Xẻng";
   if(load) load();
   else openView(hash,title);
   window.scrollTo(0,0);

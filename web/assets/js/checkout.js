@@ -107,7 +107,7 @@ function showReceipt(order) {
   byId("receipt-total").textContent=money(order.total);
   byId("destination").textContent="Email nhận sản phẩm · "+order.recipient;
   byId("receipt").hidden=false;
-  document.title="Đơn "+order.id+" — Điểm Ảnh";
+  document.title="Đơn "+order.id+" — Thằng Bán Xẻng";
   byId("success").focus();
 }
 

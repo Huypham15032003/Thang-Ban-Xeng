@@ -3,17 +3,19 @@ import {api,node} from "./orders.js";
 async function applyShop(){
   const config=await api("/appearance");
   if(!config.name) return;
-  document.title=document.title.replaceAll("Điểm Ảnh",()=>config.name);
+  document.title=document.title.replaceAll("Thằng Bán Xẻng",()=>config.name);
   for(const link of document.querySelectorAll(".brand-link")){
     link.setAttribute("aria-label",config.name+" – Trang chủ");
-    const image=link.querySelector("img");
-    if(!image) continue;
     if(config.logo){
+      const image=node("img",undefined,"shop-custom-logo");
       image.referrerPolicy="no-referrer";
       image.alt=config.name;
-      image.style.maxHeight="56px";image.style.objectFit="contain";
       image.src=config.logo;
-    } else if(config.name!=="Điểm Ảnh") link.replaceChildren(node("strong",config.name));
+      image.addEventListener("error",()=>link.replaceChildren(node("span",config.name,"shop-wordmark")),{once:true});
+      link.replaceChildren(image);
+    } else if(config.name!=="Thằng Bán Xẻng"){
+      link.replaceChildren(node("span",config.name,"shop-wordmark"));
+    }
   }
   const copyright=document.querySelector(".footer-note span");
   if(copyright) copyright.textContent="© "+config.name;

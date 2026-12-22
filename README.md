@@ -1,6 +1,6 @@
-# Điểm Ảnh
+# Thằng Bán Xẻng
 
-Bản đầy đủ của cửa hàng nằm trong `web/` và `worker/`. Các trang HTML ở thư mục gốc vẫn là bản xem trước tĩnh cũ.
+Bản đầy đủ của cửa hàng nằm trong `web/` và `worker/`. Website đầy đủ được phục vụ từ mã nguồn trong `web/` thông qua `worker/`. Các trang HTML ở thư mục gốc là bản xem trước tĩnh, không có máy chủ đăng nhập, thanh toán và quản trị.
 
 ## Chạy thử
 

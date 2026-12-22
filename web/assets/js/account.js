@@ -39,7 +39,7 @@ import {adminHome, loginDestination} from "./account-routes.js";
   }
   function scene(state) {
     if (!sage || !Sage || sage.state===state) return;
-    sage.set(state,"Điểm Ảnh");
+    sage.set(state,"Thằng Bán Xẻng");
     if (Sage.paused) sage.advance(.55);
   }
 
@@ -51,7 +51,7 @@ import {adminHome, loginDestination} from "./account-routes.js";
     invalid_google: "Không xác minh được tài khoản Google. Vui lòng chọn lại tài khoản.",
     challenge: "Lượt xác minh đã hết hạn. Vui lòng thử lại.",
     google_disabled: "Đăng nhập bằng Google chưa được bật.",
-    google_unavailable: "Máy chủ Điểm Ảnh chưa lấy được khóa xác minh từ Google. Hãy thử lại sau ít phút.",
+    google_unavailable: "Máy chủ Thằng Bán Xẻng chưa lấy được khóa xác minh từ Google. Hãy thử lại sau ít phút.",
     google_script: "Trình duyệt chưa tải được nút Google. Hãy kiểm tra kết nối hoặc trình chặn nội dung.",
     credentials: "Email hoặc mật khẩu chưa đúng. Hãy thử lại.",
     registered: "Email này đã có tài khoản dùng mật khẩu. Hãy chọn Đăng nhập.",
@@ -133,7 +133,7 @@ import {adminHome, loginDestination} from "./account-routes.js";
     const inactive=byId(register ? "mode-login" : "mode-register");
     active.setAttribute("aria-current","page");
     inactive.removeAttribute("aria-current");
-    document.title=active.textContent+" — Điểm Ảnh";
+    document.title=active.textContent+" — Thằng Bán Xẻng";
     clearPasswords();
     byId("login-password-field").hidden=register;
     byId("new-password-field").hidden=!register;
@@ -220,7 +220,7 @@ import {adminHome, loginDestination} from "./account-routes.js";
     auth.hidden=true;
     orders.hidden=false;
     byId("customer").hidden=false;
-    document.title="Đơn hàng của tôi — Điểm Ảnh";
+    document.title="Đơn hàng của tôi — Thằng Bán Xẻng";
     byId("customer-name").textContent=account.name;
     byId("customer-email").textContent=account.email;
     const wallet=node("details",undefined,"wallet-history");
@@ -269,7 +269,7 @@ import {adminHome, loginDestination} from "./account-routes.js";
       location.replace(loginDestination(isAdmin,cart.homeAfterLogin(),adminMode ? location.hash : ""));
     } catch (error) {
       scene("failed");
-      const detail=messages[error.message] || "Điểm Ảnh chưa xử lý được yêu cầu. Vui lòng thử lại.";
+      const detail=messages[error.message] || "Thằng Bán Xẻng chưa xử lý được yêu cầu. Vui lòng thử lại.";
       if (path==="/password") {
         const field=["email","registered"].includes(error.message) ? email : register ? keep : password;
         if (error.message==="credentials") clearPasswords();
@@ -301,7 +301,7 @@ import {adminHome, loginDestination} from "./account-routes.js";
         if (isAdmin) return location.replace(loginDestination(isAdmin,"/",location.hash));
         auth.hidden=false;
         register=false;
-        document.title="Đăng nhập quản trị — Điểm Ảnh";
+        document.title="Đăng nhập quản trị — Thằng Bán Xẻng";
         byId("login-title").textContent="Đăng nhập quản trị";
         auth.querySelector(".auth-modes").hidden=true;
         form.hidden=true;

@@ -1,0 +1,27 @@
+/* Shared typographic shop name, legible on light and dark backgrounds. */
+.shop-wordmark {
+  display: inline-block;
+  color: #141722;
+  font-family: var(--font-primary, "Segoe UI", sans-serif);
+  font-size: clamp(1rem, 1.6vw, 1.25rem);
+  line-height: 1.18;
+  font-weight: 800;
+  letter-spacing: -.035em;
+  overflow-wrap: normal;
+  white-space: normal;
+}
+.shop-wordmark > span { color: #b72f08; }
+.brand-link { flex-shrink: 0; }
+.header-row .brand-link { width: 168px; }
+.navbar-brand.brand-link { width: auto; max-width: 180px; padding: 0; min-width: 0; }
+.navbar-brand .shop-wordmark { font-size: 18px; }
+.brand-link img.shop-custom-logo { width: 100%; max-width: 168px; max-height: 48px; height: auto; object-fit: contain; }
+.footer-brand .shop-wordmark { font-size: 22px; }
+.footer-bg .shop-wordmark { color: #fff; }
+.footer-bg .shop-wordmark > span { color: #ffb78f; }
+@media (max-width: 991px) { .header-row .brand-link { width: 132px; } }
+@media (max-width: 799px) {
+  .header-row .brand-link { width: clamp(90px, 30vw, 132px); }
+  .header-row .shop-wordmark, .navbar-brand .shop-wordmark { font-size: 15px; }
+  .navbar-brand.brand-link { max-width: 128px; }
+}
