@@ -5,6 +5,7 @@ import {comparePrice,defaultMarkup,readPrice,suggestPlan} from "./plan-suggestio
 const get=id=>document.getElementById(id);
 const editor=get("product-editor"),form=get("product-form"),target=get("target-product");
 const source=get("supplier-product"),variant=get("supplier-variant"),visible=get("account-visible");
+const supplierOnly=get("supplier-only");
 const message=get("product-message"),saveButton=get("product-save");
 const issues={
   forbidden:"Hãy đăng nhập lại bằng tài khoản Google quản trị.",
@@ -82,7 +83,8 @@ function planTable(plans){
     const available=node("div",undefined,"plan-stock");
     const label=plan.quantity===null?"Chưa rõ":plan.quantity===0?"Hết hàng":String(plan.quantity);
     available.append(node("strong",label,plan.quantity?"in-stock":"out-stock"));
-    if(plan.remote===null&&plan.local)available.append(node("small","Chỉ kho tay"));
+    if(plan.supplierOnly)available.append(node("small","Theo RoboticVN"));
+    else if(plan.remote===null&&plan.local)available.append(node("small","Chỉ kho tay"));
     const buttons=node("div",undefined,"plan-actions");
     const importButton=action("Nhập tay",()=>openImport(identifier(plan)),"btn-sm");
     const edit=action("Sửa gói",()=>openEditor({plan}),"btn-sm");
@@ -225,15 +227,15 @@ async function inspectProduct(product) {
       const row=node("article",undefined,"supplier-variant");
       const pair=node("div",undefined,"order-pair");
       pair.append(node("h3",v.title,"mb-0"),stockTag(variantStock(v)));
-      const map=node("button","Gắn vào sản phẩm","btn btn-dark");
-      map.onclick=async()=>{
+      const map=action("Chọn sản phẩm để gắn",async()=>{
         map.disabled=true;
         try {
           const listing=await readProducts();products=listing.items;version=listing.version;
+          if(request!==detailRequest)return;
           openEditor({from:{data,v}});
         } catch(err) { row.append(node("p",errorText(err),"text-danger")); }
         finally { map.disabled=false; }
-      };
+      },"btn-dark");
       const notes=node("details");
       notes.append(node("summary","Thông tin biến thể"));
       for (const [label,value] of [["Mã biến thể",v.id],["Mô tả",v.description],["Hướng dẫn",v.delivery_instructions],["Ghi chú đại lý",v.reseller_notes]]) {
@@ -314,12 +316,16 @@ function summarize(){
   updateProposal(picked);
   const manual=editing?.local||0;
   get("variant-group").hidden=!source.value;
+  get("supplier-stock-mode").hidden=!source.value;
+  supplierOnly.disabled=!source.value;
   variant.required=!!source.value;
   let summary="Kho nhập tay còn "+manual+" tài khoản.";
   if(!source.value) summary+=" Chọn Nhập tay sau khi lưu để thêm tài khoản.";
   else if(picked){
     const remote=picked.in_stock?picked.available_quantity:0;
-    summary=manual+" nhập tay + "+remote+" từ NCC = "+(manual+remote)+" tài khoản.";
+    summary=supplierOnly.checked
+      ? "Tồn bán theo RoboticVN: "+remote+" tài khoản. Kho nhập tay để giao: "+manual+"."
+      : manual+" nhập tay + "+remote+" từ NCC = "+(manual+remote)+" tài khoản.";
   }else if(variant.value)summary+=" Giữ nguồn đã liên kết.";
   else summary+=" Chọn gói của NCC để xem gợi ý tên và giá bán.";
   get("link-summary").textContent=summary;
@@ -371,6 +377,7 @@ function selectProduct(plan,parent){
   planName.value=plan?.planName||"";
   price.value=plan?.price?inputPrice.format(plan.price):"";
   visible.checked=plan?.visible??true;
+  supplierOnly.checked=!!lockedSource || (plan?.source ? plan.supplierOnly : true);
   issue.textContent="";
   if(lockedSource){
     if(plan?.source)issue.textContent="Lưu thay đổi sẽ thay thế nguồn "+plan.source.variantTitle+" của gói này.";
@@ -381,7 +388,7 @@ async function openEditor({plan,parent,rename:product,from}={}){
   const own=++editorRequest;
   form.reset();
   rename=product;lockedSource=from;chosen=null;editVersion=version;
-  get("editor-title").textContent=from?"Gắn nguồn vào gói":product?"Sửa sản phẩm":plan?"Sửa gói":parent?"Thêm gói":"Thêm sản phẩm";
+  get("editor-title").textContent=from?"Gắn nguồn vào gói":product?"Sửa sản phẩm":plan?"Sửa gói":parent?"Thêm gói":"Tạo sản phẩm tài khoản";
   saveButton.textContent=from?"Gắn nguồn":product?"Lưu thay đổi":plan||parent?"Lưu gói":"Lưu sản phẩm";
   get("target-group").hidden=!from;target.required=!!from;
   get("plan-fields").hidden=!!product;planName.required=price.required=!product;
@@ -424,8 +431,12 @@ async function openEditor({plan,parent,rename:product,from}={}){
   if(existing&&own===editorRequest)await loadVariants();
 }
 target.onchange=()=>selectProduct(products.find(p=>identifier(p)===target.value),target.value.startsWith("add:")?parents().get(target.value.slice(4)):null);
-source.onchange=loadVariants;
+source.onchange=()=>{
+  supplierOnly.checked=source.value!==editing?.source?.productId || !!editing?.supplierOnly;
+  loadVariants();
+};
 variant.onchange=summarize;
+supplierOnly.onchange=summarize;
 get("product-cancel").onclick=get("product-close").onclick=()=>editor.close();
 editor.oncancel=e=>{if(saveButton.disabled)e.preventDefault();};
 editor.onclose=()=>{editorRequest++;};
@@ -444,7 +455,8 @@ form.onsubmit=async event=>{
     Object.assign(body,{action:"plan",groupId:parentChoice.value||undefined,
       productId:editing?.productId,months:editing?.months,revision:editing?.revision||0,
       planName:planName.value.trim(),price:amount,visible:visible.checked,
-      source:source.value?{productId:source.value,variantId:variant.value}:null});
+      source:source.value?{productId:source.value,variantId:variant.value}:null,
+      supplierOnly:!!source.value&&supplierOnly.checked});
   }
   issue.textContent="";
   saveButton.disabled=get("product-close").disabled=get("product-cancel").disabled=true;

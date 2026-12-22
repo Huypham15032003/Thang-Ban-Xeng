@@ -1,4 +1,4 @@
-// Local preview only. Set GOOGLE_CLIENT_ID to test a registered loopback origin.
+// Local preview only. Set GOOGLE_CLIENT_ID and SHOP_ADMIN_GOOGLE_EMAIL to test admin sign-in.
 import {createServer} from "node:http";
 import {localStore} from "./local-store.mjs";
 import {localEnvironment} from "./local-objects.mjs";
@@ -20,6 +20,8 @@ createServer(async(req,res)=>{
     const request=new Request("http://"+req.headers.host+req.url,{method,headers,duplex:"half",
       body:["POST","PUT","PATCH"].includes(method)?req:undefined});
     const result=await worker.fetch(request,{...local,DB:db,GOOGLE_CLIENT_ID:process.env.GOOGLE_CLIENT_ID,
+      SHOP_ADMIN_GOOGLE_EMAIL:process.env.SHOP_ADMIN_GOOGLE_EMAIL,
+      ROBOTICVN_API_KEY:process.env.ROBOTICVN_API_KEY,
       SHOP_ADMIN_SITE_USER:"local-preview",SHOP_ADMIN_EMAIL:"seedy@sites.test"});
     res.statusCode=result.status;
     for (const [key,value] of result.headers) if (key!=="set-cookie") res.setHeader(key,value);

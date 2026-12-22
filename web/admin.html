@@ -54,7 +54,7 @@
       </div>
       <div class="d-flex gap-2 flex-wrap">
         <button class="btn" id="sync-stock">Cập nhật giá NCC và kho</button>
-        <button class="btn btn-dark" id="new-product">＋ Thêm sản phẩm</button>
+        <button class="btn btn-dark" id="new-product">＋ Tạo sản phẩm tài khoản</button>
       </div>
     </div>
     <div class="product-tools">
@@ -121,6 +121,10 @@
             <select id="supplier-variant" class="form-select"></select>
           </div>
         </div>
+        <label class="form-check mt-3" id="supplier-stock-mode" hidden>
+          <input class="form-check-input" type="checkbox" id="supplier-only">
+          <span class="form-check-label">Dùng số lượng RoboticVN làm tồn bán</span>
+        </label>
         <div id="link-summary" class="mt-2 text-secondary" role="status"></div>
         <div class="plan-fields-grid">
           <div>

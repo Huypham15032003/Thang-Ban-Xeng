@@ -1,0 +1,9 @@
+# Prompt bàn giao cho AI
+
+Bạn đang tiếp tục phát triển **Thằng Bán Xẻng**, một cửa hàng tài khoản số. Clone `https://github.com/Huypham15032003/Thang-Ban-Xeng` rồi tạo nhánh làm việc riêng từ `origin/Huypham15032003/fix-google-oauth-config`. Nếu repo đã có trên máy, chạy `git fetch origin` trước khi tạo nhánh. Đọc `README.md`, kiểm tra `git status` và giữ các thay đổi chưa commit của người dùng. Làm đúng yêu cầu mới và gửi thay đổi lên nhánh của bạn để người khác có thể kiểm tra.
+
+Ứng dụng đầy đủ nằm trong `web/` và `worker/`. `worker/index.js` xử lý Google Sign-In và quyền quản trị. Người quản trị cần phiên Google đã xác minh và danh tính chủ sở hữu ở lớp hosting. Máy chủ chạy thử trong `scripts/preview.mjs` mô phỏng danh tính hosting và dùng dữ liệu tạm trong bộ nhớ. Các tệp HTML ở thư mục gốc phục vụ bản tĩnh.
+
+Trong **Nhà cung cấp**, quản trị viên xem danh mục, số dư, giá nhập, biến thể, hướng dẫn và số lượng RoboticVN. Nút **Chọn sản phẩm để gắn** cho phép chọn một gói có sẵn, thêm gói hoặc tạo sản phẩm tài khoản mới. Chỉ lưu khi quản trị viên chọn đích rồi bấm **Gắn nguồn**. Chế độ tồn RoboticVN lấy tồn bán từ biến thể đã gắn. Kho nhập tay vẫn dùng để giao đơn. Các gói dùng chung biến thể chia sẻ giới hạn tồn khi kiểm tra giỏ hàng. Luồng hiện tại đọc dữ liệu RoboticVN, còn việc mua hàng từ nhà cung cấp do người bán thực hiện.
+
+Chạy `npm test`, `npm run build` và `npm run validate` bằng Node.js 24. Bộ kiểm thử dùng Google và RoboticVN giả lập. Để chạy giao diện, dùng `npm run dev`. Nếu cần thử API thật, sao chép `.env.example` thành `.env.local` và lấy cấu hình riêng từ chủ dự án. Truyền `ROBOTICVN_API_KEY` từ máy chủ vào header `x-api-key`. Giữ biến môi trường thật trong máy hoặc hệ thống quản lý bí mật của môi trường triển khai. Khi bàn giao, ghi rõ những gì đã kiểm tra và bước nào vẫn cần dữ liệu hoặc đăng nhập thật.

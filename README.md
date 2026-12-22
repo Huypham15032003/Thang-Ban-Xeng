@@ -15,11 +15,14 @@ npm run dev
 
 Mở [localhost:8001](http://localhost:8001/). Bản chạy thử dùng dữ liệu trong bộ nhớ và khởi tạo lại khi khởi động máy chủ. Các bài kiểm thử dùng tài khoản và dữ liệu nhà cung cấp giả lập.
 
+Để thử đăng nhập quản trị và kết nối RoboticVN, sao chép `.env.example` thành `.env.local` rồi điền cấu hình riêng. Mở `/account.html?admin` trên origin đã đăng ký cho Google Client ID. Có thể chọn cổng khác bằng `npm run dev -- --port 8002`. Xem [prompt bàn giao](AI-HANDOFF.md) trước khi làm tiếp trên nhánh riêng.
+
 ## Sản phẩm và kho
 
 - Trong **Sản phẩm**, thêm sản phẩm cùng gói đầu tiên, sau đó chọn **Thêm gói**. Mỗi gói có tên, giá, trạng thái hiển thị và liên kết RoboticVN riêng. **Sửa sản phẩm** đổi tên và mô tả chung.
+- Trong **Nhà cung cấp**, chọn mặt hàng RoboticVN và biến thể, rồi bấm **Chọn sản phẩm để gắn**. Có thể tạo sản phẩm tài khoản mới, thêm gói vào một sản phẩm hoặc chọn gói đã có. Cửa hàng chỉ lưu liên kết khi bạn bấm **Gắn nguồn**.
 - Chọn **Nhập tay** ở dòng gói để thêm tài khoản được phép phân phối. Mỗi dòng có dạng `tên đăng nhập|mật khẩu`.
-- Tổng tồn bằng số tài khoản Live nhập tay cộng lượng có thể bán từ nhà cung cấp. Khi nguồn ngoài chưa xác nhận được số lượng, chỉ hàng Live có thể bán. Gói không còn hàng sẽ ngừng nhận đơn mới.
+- Khi bật **Dùng số lượng RoboticVN làm tồn bán**, số lượng bán theo biến thể đã gắn. Kho nhập tay được dùng để giao đơn. Nếu không xác nhận được tồn RoboticVN, gói tạm ngừng nhận đơn. Khi tắt tùy chọn này, tổng tồn bằng kho nhập tay cộng tồn đã xác nhận từ RoboticVN.
 - Trong **Kho tài khoản**, có thể xóa mềm dòng Live hoặc Die và khôi phục từ **Đã xóa**. Các dòng đang giữ hoặc đã giao được bảo vệ. Mỗi thao tác lưu người thực hiện và lý do.
 - Đơn thử nghiệm ưu tiên giữ tài khoản nhập tay. Cửa hàng chỉ đọc số lượng của RoboticVN. Người quản trị cần bổ sung đủ tài khoản thực có vào kho trước khi giao cho khách.
 

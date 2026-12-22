@@ -960,6 +960,36 @@ test("Supplier + local stock, shared variant demand, mixed fulfillment, archive,
   assert.ok(provider.calls.every(p=>p.startsWith("/api/v2/products")));
 });
 
+test("A supplier-only account plan mirrors remote stock and shares the same variant limit",async t=>{
+  const {api,get,save,owner,buyer,id}=await operationFixture(t);
+  const provider=roboticStub(t);
+  provider.count=2;
+  const source={productId:"p1",variantId:"v1"};
+  const post=body=>api("/admin/products",body,owner);
+  const created=await post({name:"Tài khoản NCC",planName:"Cá nhân",price:159000,visible:true,
+    source,supplierOnly:true,revision:0,version:0});
+  assert.equal(created.status,200);
+  const {productId,months,version}=created.data;
+  const mapped=await post({productId:"creative-cloud",months:3,source,supplierOnly:true,revision:0,version});
+  assert.equal(mapped.status,200);
+  assert.equal((await save("inventory",{sku:productId+"|"+months,lines:"held-for-delivery|demo"})).status,200);
+  const view=async (path,session=owner)=>(await get(path,session)).items.find(p=>p.productId===productId);
+  const plan=await view("/admin/products");
+  assert.deepEqual([plan.remote,plan.local,plan.quantity,plan.supplierOnly],[2,1,2,true]);
+  assert.equal((await view("/catalog",buyer)).quantity,2);
+  const add=(p,m)=>api("/cart",{action:"add",scope:id,productId:p,months:m},buyer);
+  assert.equal((await add(productId,months)).status,200);
+  assert.equal((await add("creative-cloud",3)).status,200);
+  assert.equal((await add(productId,months)).data.error,"stock_limit");
+  provider.count=1;
+  assert.equal((await view("/admin/products?refresh=1")).quantity,1);
+  assert.equal((await view("/catalog",buyer)).quantity,1);
+  assert.equal((await get("/cart",buyer)).canCheckout,false);
+  provider.offline=true;
+  const offline=await view("/admin/products?refresh=1");
+  assert.deepEqual([offline.remote,offline.local,offline.quantity],[null,1,null]);
+});
+
 test("Existing plans and supplier links migrate on first edit. All product changes are audited and standalone pricing is disabled",async t=>{
   const {api,get,owner,buyer,env,save,db}=await operationFixture(t);
   roboticStub(t);

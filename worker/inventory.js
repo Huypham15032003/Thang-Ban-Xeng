@@ -107,6 +107,7 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     const remote=entry?(entry.available?entry.quantity:0):linked?null:0;
     if(!counts) return !linked?{}:{quantity:remote,available:remote>0,updated:row.updated};
     const local=counts.get(localKey(row.product_id,row.months))||0;
+    if(row.supplierOnly) return {quantity:remote,local,remote,available:remote>0,updated:row.updated};
     // An unavailable supplier does not affect verified, locally held accounts.
     const quantity=remote===null && !local?null:local+(remote||0);
     return {quantity,local,remote,available:quantity>0,updated:row.updated};
@@ -150,7 +151,7 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
       const {quantity,local,remote,available,updated}=stockOf(row,counts,variant);
       const item={productId,months,name,price,planName,groupId,builtin:Object.hasOwn(catalog,productId),
         description:row.description||"",visible:!!row.visible,quantity,available};
-      if(!publicOnly) Object.assign(item,{revision:row.revision,local,remote,updated,source:row.supplier_id ? {
+      if(!publicOnly) Object.assign(item,{revision:row.revision,local,remote,updated,supplierOnly:!!row.supplierOnly,source:row.supplier_id ? {
         productId:row.supplier_id,variantId:row.variant_id,title:row.supplier_title,
         variantTitle:variant?.title||row.variant_title,costVnd:variant?.costVnd??null
       }:null,issue:row.issue});
@@ -194,17 +195,19 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     const link=body.source===undefined && old?.supplier_id?{productId:old.supplier_id,variantId:old.variant_id}:body.source;
     if(link!=null){
       if(!validId(link.productId)||!validId(link.variantId)) fail("invalid_source");
+      const supplierOnly=body.supplierOnly===undefined?!!old?.supplierOnly:body.supplierOnly;
+      if(typeof supplierOnly!=="boolean") fail("product_invalid");
       const reuse=old?.supplier_id===link.productId&&old.variant_id===link.variantId;
       const remote=reuse?null:await detail(link.productId);
       const variant=remote?.variants.find(v=>v.id===link.variantId);
       if(!reuse&&!variant) fail("invalid_source");
-      Object.assign(row,{supplier_id:link.productId,variant_id:link.variantId,
+      Object.assign(row,{supplier_id:link.productId,variant_id:link.variantId,supplierOnly,
         supplier_title:reuse?old.supplier_title:remote.title,variant_title:reuse?old.variant_title:variant.title});
     }
     if(old) records[records.indexOf(old)]=row;
     else records.push(row);
     return {records,productId,months,groupId,revision:row.revision,target:name+" · "+planName,
-      note:(old?"Sửa gói":"Thêm gói")+" · "+price+" ₫ · "+(visible?"Hiển thị":"Ẩn")+" · "+(row.variant_title||"Kho nhập tay")};
+      note:(old?"Sửa gói":"Thêm gói")+" · "+price+" ₫ · "+(visible?"Hiển thị":"Ẩn")+" · "+(row.variant_title||"Kho nhập tay")+(row.supplierOnly?" · Tồn theo RoboticVN":"")};
   }
   async function save(body) {
     const creating=body.productId===undefined;
@@ -253,12 +256,13 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     const byKey=new Map(relevant.map(row=>[localKey(row.product_id,row.months),row]));
     const used=new Map(), quantities=new Map();
     const sourceKey=row=>localKey(row.supplier_id,row.variant_id);
+    const sellableLocal=row=>row?.supplierOnly?0:counts?.get(localKey(row?.product_id,row?.months))||0;
     for(const e of entries){
       const key=localKey(e.product_id,e.months);
       const row=byKey.get(key);
       quantities.set(key,(quantities.get(key)||0)+e.quantity);
       if(row?.supplier_id){
-        const required=Math.max(0,e.quantity-(counts?.get(key)||0));
+        const required=Math.max(0,e.quantity-sellableLocal(row));
         used.set(sourceKey(row),(used.get(sourceKey(row))||0)+required);
       }
     }
@@ -267,7 +271,7 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
       const builtin=Object.hasOwn(catalog,id) && catalog[id].terms.includes(months);
       if (!row && (!builtin||counts)) fail("invalid_plan");
       const info=stockOf(row,counts),linked=!!row?.supplier_id;
-      const local=info.local||0, quantity=quantities.get(key)||0;
+      const local=sellableLocal(row), quantity=quantities.get(key)||0;
       const demand=linked?used.get(sourceKey(row))||0:0;
       const remote=linked?(counts?info.remote||0:info.quantity||0):0;
       const active=counts?!!row.visible:builtin||!!(row.visible&&linked);
