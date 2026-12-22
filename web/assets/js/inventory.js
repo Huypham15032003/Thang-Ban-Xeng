@@ -280,7 +280,7 @@ get("load-more").onclick=async()=>{
 get("provider-query").oninput=showCatalog;
 providerCategoryFilter.onchange=showCatalog;
 get("provider-filter").onsubmit=e=>e.preventDefault();
-const detailsOf=id=>api("/admin/supplier?id="+encodeURIComponent(id));
+const detailsOf=(id,category)=>api("/admin/supplier?id="+encodeURIComponent(id)+(category?"&category="+encodeURIComponent(category):""));
 async function inspectProduct(product) {
   const request=++detailRequest;
   selected=product;
@@ -289,26 +289,30 @@ async function inspectProduct(product) {
   panel.replaceChildren(node("p","Đang tải biến thể…","p-4"));
   if (matchMedia("(max-width: 800px)").matches) panel.focus();
   try {
-    const data=await detailsOf(product.id);
+    const listCategory=product._categorySource==="supplier"?product._category:"";
+    const data=await detailsOf(product.id,listCategory);
     if (request!==detailRequest) return;
-    const category=data.category||product._category||defaultCategory;
-    const sourceLabel=categorySourceLabels[data.categorySource||product._categorySource]||categorySourceLabels.fallback;
+    const useListCategory=data.categorySource!=="supplier" && !!listCategory;
+    const category=useListCategory?listCategory:(data.category||product._category||defaultCategory);
+    const categorySource=useListCategory?"supplier":(data.categorySource||product._categorySource||"fallback");
+    const resolvedData=useListCategory?{...data,category,categorySource}:data;
+    const sourceLabel=categorySourceLabels[categorySource]||categorySourceLabels.fallback;
     const header=node("div",undefined,"card-body");
     const titleRow=node("div",undefined,"group-title-row");
-    titleRow.append(node("h2",data.title,"card-title"),node("span",category,"category-badge"));
-    header.append(titleRow,node("div","Mã "+data.id+" · "+(data.in_stock?"Còn hàng":"Hết hàng")+" · Phân loại "+sourceLabel,"text-secondary my-2"));
-    if (data.description) header.append(node("div",data.description,"provider-text"));
-    if (data.thumbnail) {
+    titleRow.append(node("h2",resolvedData.title,"card-title"),node("span",category,"category-badge"));
+    header.append(titleRow,node("div","Mã "+resolvedData.id+" · "+(resolvedData.in_stock?"Còn hàng":"Hết hàng")+" · Phân loại "+sourceLabel,"text-secondary my-2"));
+    if (resolvedData.description) header.append(node("div",resolvedData.description,"provider-text"));
+    if (resolvedData.thumbnail) {
       const thumbnail=node("a","Xem ảnh từ nhà cung cấp ↗","d-inline-block mt-2");
-      thumbnail.href=data.thumbnail;
+      thumbnail.href=resolvedData.thumbnail;
       thumbnail.target="_blank";
       thumbnail.rel="noopener noreferrer";
       header.append(thumbnail);
     }
     panel.replaceChildren(header);
-    if (!data.variants.length) header.append(node("p","Chưa có biến thể.","mt-3"));
+    if (!resolvedData.variants.length) header.append(node("p","Chưa có biến thể.","mt-3"));
     const frag=document.createDocumentFragment();
-    for (const v of data.variants) {
+    for (const v of resolvedData.variants) {
       const row=node("article",undefined,"supplier-variant");
       const pair=node("div",undefined,"order-pair");
       pair.append(node("h3",v.title,"mb-0"),stockTag(variantStock(v)));
@@ -317,7 +321,7 @@ async function inspectProduct(product) {
         try {
           const listing=await readProducts();products=listing.items;version=listing.version;
           if(request!==detailRequest)return;
-          openEditor({from:{data,v}});
+          openEditor({from:{data:resolvedData,v}});
         } catch(err) { row.append(node("p",errorText(err),"text-danger")); }
         finally { map.disabled=false; }
       },"btn-dark");
@@ -379,7 +383,12 @@ function mergeBatchIntoState(res,isRetry){
     if(!seenMissing.has(k)){ seenMissing.add(k); importState.missingPrices.push(m); }
   }
   for(const err of res.errors||[]){
-    importState.errors.set(err.productId,err);
+    const prev=importState.errors.get(err.productId);
+    importState.errors.set(err.productId,{
+      ...err,
+      title:err.title && err.title!==err.productId ? err.title : (prev?.title || err.title || err.productId),
+      ...((err.category || prev?.category) && {category:err.category || prev.category})
+    });
   }
   importState.rateLimited=!!res.rateLimited;
   importState.retryAfter=res.retryAfter||0;
@@ -427,7 +436,9 @@ function renderImportReport(){
 
   const progressLine=importState.total
     ? `Đã xử lý ${Math.min(importState.processed,importState.total)}/${importState.total} sản phẩm RoboticVN · Giá gợi ý +${importState.markup}% · ${importState.visible?"Hiển thị ngay":"Tạo ở trạng thái ẩn"}`
-    : "Đang đọc danh sách sản phẩm từ RoboticVN…";
+    : !importState.running && importState.done
+      ? `Danh mục RoboticVN hiện có 0 sản phẩm · Giá gợi ý +${importState.markup}% · ${importState.visible?"Hiển thị ngay":"Tạo ở trạng thái ẩn"}`
+      : "Đang đọc danh sách sản phẩm từ RoboticVN…";
   wrap.append(node("p",progressLine,"text-secondary mt-2 mb-3"));
 
   if(importState.fatalError) wrap.append(node("p",importState.fatalError,"text-danger fw-bold mb-2"));
@@ -539,18 +550,25 @@ async function retryFailedImports(){
   if(importState.running || !importState.errors.size) return;
   importState.running=true;
   importState.stopRequested=false;
+  importState.pausedByStop=false;
   importState.rateLimited=false;
   importState.fatalError="";
   importOpen.disabled=true;
   get("provider-reload").disabled=true;
   renderImportReport();
-  const pendingIds=[...importState.errors.keys()];
+  const queue=[...importState.errors.keys()];
   let createdAny=false;
   try{
-    for(let i=0;i<pendingIds.length && !importState.stopRequested;i+=15){
-      const chunk=pendingIds.slice(i,i+15);
+    while(queue.length && !importState.stopRequested){
+      const chunk=queue.splice(0,15);
+      const categories={};
+      for(const id of chunk){
+        const cat=importState.errors.get(id)?.category || catalog.find(p=>p.id===id)?.category;
+        if(cat) categories[id]=cat;
+      }
       const res=await api("/admin/supplier/import",{
         ids:chunk,
+        ...(Object.keys(categories).length && {categories}),
         markup:importState.markup,
         visible:importState.visible
       });
@@ -563,7 +581,15 @@ async function retryFailedImports(){
       mergeBatchIntoState(res,true);
       renderImportReport();
       if(res.rateLimited || res.fatalError) break;
+      if(remainingInChunk.size){
+        if(remainingInChunk.size>=chunk.length){
+          importState.pausedByStop=true;
+          break;
+        }
+        queue.unshift(...res.remainingIds);
+      }
     }
+    if(importState.stopRequested && queue.length) importState.pausedByStop=true;
   }catch(err){
     if(err?.message==="supplier_limit"){
       importState.rateLimited=true;
@@ -698,7 +724,9 @@ async function loadVariants(){
   get("link-summary").textContent="Đang tải các gói và giá nhập…";
   const keep=editing?.source?.productId===id?editing.source:null;
   try{
-    const data=await detailsOf(id);
+    const catalogItem=catalog.find(p=>p.id===id);
+    const listCategory=catalogItem?._categorySource==="supplier"?catalogItem._category:"";
+    const data=await detailsOf(id,listCategory);
     if(own===editorRequest)variants(data,keep?.variantId);
   }catch(err){
     if(own!==editorRequest)return;

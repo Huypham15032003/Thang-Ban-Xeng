@@ -74,7 +74,10 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
       category:classification.category,categorySource:classification.source,variants,updated};
   }
   async function supplier(params) {
-    if (params.has("id")) return detail(params.get("id"));
+    if (params.has("id")) {
+      const hint=normalizeCategory(params.get("category") || "");
+      return detail(params.get("id"),hint?{listItem:{category:hint}}:{});
+    }
     if (params.has("profile")) {
       const [me,wallet]=await Promise.allSettled([get("/me"),get("/wallet/balance")]);
       if (me.status==="rejected" && wallet.status==="rejected") throw me.reason;
@@ -144,7 +147,7 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     return {quantity,local,remote,available:quantity>0,updated:row.updated};
   }
   // Refresh on demand with bounded concurrency and caps so rendering large imported catalogs never bursts upstream.
-  async function refresh(records,force=false,{ttl=cartCacheTtl,maxItems=Infinity,timeBudgetMs=8500}={}) {
+  async function refresh(records,force=false,{ttl=cartCacheTtl,maxItems=Infinity,timeBudgetMs=8500,requireVerified=false}={}) {
     const cutoff=now()-ttl;
     const oldest=new Map();
     for (const r of records) {
@@ -158,8 +161,9 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     const targetIds=allIds.slice(0,maxItems);
     const synced=new Map();
     const deadline=Date.now()+timeBudgetMs;
-    let rateLimited=false, cursor=0;
-    while (cursor<targetIds.length && !rateLimited && Date.now()<deadline) {
+    let rateLimited=false, timedOut=false, cursor=0;
+    while (cursor<targetIds.length && !rateLimited) {
+      if (Date.now()>=deadline) { timedOut=true; break; }
       const budget=await budgetStatus();
       if (budget.remaining<=0) { rateLimited=true; break; }
       const waveSize=Math.min(refreshConcurrency,budget.remaining,targetIds.length-cursor);
@@ -173,13 +177,22 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
       }
     }
     for (const row of records) {
+      if (!row.supplier_id) continue;
       const check=synced.get(row.supplier_id);
-      if (!check) continue;
+      if (!check) {
+        if (requireVerified && oldest.has(row.supplier_id)) {
+          row.stale=true;
+          row.issue=rateLimited ? "supplier_limit" : timedOut ? "supplier_offline" : "supplier_limit";
+        }
+        continue;
+      }
       if (check.status==="rejected") {
         row.stale=true;
         row.issue=check.reason.message;
       } else {
         const v=check.value.variants.find(item=>item.id===row.variant_id);
+        row.stale=false;
+        delete row.issue;
         row.updated=check.value.updated;
         row.amounts=JSON.stringify(v?{[v.id]:cacheVariant(v)}:{});
       }
@@ -239,6 +252,7 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     const deadline=Date.now()+importTimeBudgetMs;
     const targets=[];
     let total=0, reachedEnd=false, pagesFetched=0, pausedByTime=false, rateLimited=false, retryAfter=0, fatalError=null;
+    let scannedOffset=offset;
 
     if(useIds){
       const seen=new Set();
@@ -251,7 +265,6 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
       total=targets.length;
       reachedEnd=true;
     } else {
-      let pageOffset=offset;
       const seen=new Set();
       while(targets.length<batchSize && pagesFetched<20){
         if(Date.now()>=deadline){ pausedByTime=true; break; }
@@ -261,26 +274,31 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
           rateLimited=true;retryAfter=budget.retryAfter;break;
         }
         const timeoutMs=Math.min(6000,Math.max(1500,deadline-Date.now()));
-        const {data,meta}=await get("/products?"+new URLSearchParams({limit:100,offset:pageOffset}),timeoutMs);
-        if(!Array.isArray(data)||!Number.isSafeInteger(meta?.count)) fail("supplier_format",502);
-        total=meta.count;
+        const pageStart=scannedOffset;
+        const {data,meta}=await get("/products?"+new URLSearchParams({limit:100,offset:pageStart}),timeoutMs);
+        if(!Array.isArray(data)||!Number.isSafeInteger(meta?.count)||meta.count<0) fail("supplier_format",502);
+        total=data.length?Math.max(meta.count,pageStart+data.length):meta.count;
         pagesFetched++;
         if(!data.length){ reachedEnd=true; break; }
+        let stoppedEarly=false;
         for(let i=0;i<data.length;i++){
           const item=data[i];
-          const cursorAfter=pageOffset+i+1;
+          const cursorAfter=pageStart+i+1;
+          scannedOffset=cursorAfter;
           if(!validId(item?.id)||seen.has(item.id)) continue;
           seen.add(item.id);
           targets.push({id:item.id,title:string(item.title,300),listItem:item,cursorAfter});
-          if(targets.length>=batchSize) break;
+          if(targets.length>=batchSize){
+            stoppedEarly=i+1<data.length;
+            break;
+          }
         }
-        pageOffset+=data.length;
-        if(pageOffset>=total){ reachedEnd=true; break; }
+        if(!stoppedEarly && scannedOffset>=total){ reachedEnd=true; break; }
       }
     }
 
     const fetched=[], errors=[], remainingIds=[];
-    let processed=0, nextOffset=useIds?0:(targets.length?offset:pageOffset), cursor=0;
+    let processed=0, nextOffset=useIds?0:(targets.length?offset:scannedOffset), cursor=0;
 
     while(cursor<targets.length && !rateLimited && !fatalError){
       if(Date.now()>=deadline){ pausedByTime=true; break; }
@@ -317,7 +335,13 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
           if(!fatalError) fatalError=res.reason;
           remainingIds.push(item.id);
         } else {
-          errors.push({productId:item.id,title:item.title||item.id,error:code});
+          const listCategory=extractSupplierCategory(item.listItem);
+          errors.push({
+            productId:item.id,
+            title:item.title||item.id,
+            error:code,
+            ...(listCategory&&{category:listCategory})
+          });
           if(!rateLimited && !fatalError){
             processed++;
             nextOffset=item.cursorAfter;
@@ -330,9 +354,13 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     if(fatalError && !fetched.length && !errors.length) throw fatalError;
     if(rateLimited && !fetched.length && !errors.length) fail("supplier_limit",429);
 
+    if(!useIds && !rateLimited && !pausedByTime && !fatalError && remainingIds.length===0){
+      nextOffset=Math.max(nextOffset,scannedOffset);
+    }
+
     const done=useIds
       ? remainingIds.length===0 && !rateLimited && !pausedByTime && !fatalError
-      : !rateLimited && !pausedByTime && !fatalError && (targets.length===0 || (remainingIds.length===0 && (reachedEnd || nextOffset>=total)));
+      : !rateLimited && !pausedByTime && !fatalError && remainingIds.length===0 && (reachedEnd || nextOffset>=total);
 
     return {
       options:{markup,visible},
@@ -545,7 +573,7 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     const records=await rows();
     const counts=await localStock?.();
     const relevant=records.filter(row=>entries.some(e=>e.product_id===row.product_id && e.months===row.months));
-    await refresh(relevant,force,{ttl:cartCacheTtl,maxItems:25,timeBudgetMs:8500});
+    await refresh(relevant,force,{ttl:cartCacheTtl,maxItems:25,timeBudgetMs:8500,requireVerified:force});
     const byKey=new Map(relevant.map(row=>[localKey(row.product_id,row.months),row]));
     const used=new Map(), quantities=new Map();
     const sourceKey=row=>localKey(row.supplier_id,row.variant_id);
