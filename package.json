@@ -1,0 +1,11 @@
+{
+  "name": "diem-anh-shop",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/preview.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "validate": "node scripts/validate-artifact.mjs"
+  }
+}

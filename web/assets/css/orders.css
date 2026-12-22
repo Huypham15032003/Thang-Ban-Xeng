@@ -1,0 +1,44 @@
+.order-pair, .order-pager {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 6px 12px; margin: 6px 0; font-variant-numeric: tabular-nums;
+}
+.order-pair > span:not(.order-state) { color: #505461; }
+.order-state {
+  display: inline-flex; align-items: center; gap: 7px; border-radius: 20px; padding: 5px 11px;
+  font-size: 13px; line-height: 1.45; font-weight: 750; white-space: nowrap;
+}
+.order-state::before { content: ""; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+.state-pending { color: #8b4a03; background: #fff1d5; }
+.state-paid { color: #2254aa; background: #e8f0ff; }
+.state-completed { color: #126342; background: #ddf7ed; }
+.state-cancelled { color: #5c606b; background: #eeeff2; }
+.order-lines { padding: 0; list-style: none; margin: 0; }
+.order-line {
+  display: grid; grid-template-columns: 46px 1fr auto; align-items: center;
+  margin: 0; padding: 18px 0; grid-gap: 6px 14px; font-size: 15px; line-height: 1.45; color: #141722;
+}
+.order-line + .order-line { border-top: 1px solid #e5e5e8; }
+.order-line img { width: 46px; height: 46px; object-fit: contain; }
+.order-line span { display: block; color: #505461; margin-top: 3px; font-size: 14px; }
+.order-line > strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.order-pager:not([hidden]) { display: flex; margin-block: 16px; font-size: 14px; }
+.order-pager[hidden] { display: none; }
+.order-pager button { border: 1px solid #dedfe3; padding: 8px 14px; min-height: 40px; border-radius: 8px; color: #141722; background: white; font-weight: 700; }
+.order-pager button:disabled { opacity: .5; cursor: default; }
+.order-pager button:enabled:hover { border-color: #c63307; color: #c63307; }
+@media (max-width: 520px) {
+  .order-line { grid-template-columns: 42px 1fr; align-items: start; }
+  .order-line > strong { grid-column: 2; }
+  #history .order-line { grid-template-columns: 1fr; }
+  #history .order-line > strong { grid-column: 1; }
+}
+
+.state-warranty{background:#fff0d9;color:#863f08}
+.state-exchanged{background:#ebe5fc;color:#5c398e}
+.state-refunded{background:#ffeaed;color:#aa263e}
+.issued-item{padding:14px 0;border-top:1px solid #ddd;display:grid;gap:6px;overflow-wrap:anywhere}
+.issued-item button{width:fit-content;padding:7px 15px;border:1px solid #c2c5cc;border-radius:10px;background:white;color:#141722;font:600 14px var(--font-primary);cursor:pointer}
+.issued-item code{font-size:15px;white-space:pre-wrap;color:#252638}
+.wallet-history{border:1px solid #dbdfe7;border-radius:12px;padding:16px;font-size:15px;margin:18px 0}
+.wallet-history summary{font-weight:700;cursor:pointer}
+.wallet-history p{font-size:14px;line-height:1.6;margin:13px 0 0}

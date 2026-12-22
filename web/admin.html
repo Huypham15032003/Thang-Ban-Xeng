@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Nhà cung cấp — Điểm Ảnh</title>
+  <link href="assets/images/adobe/creative-cloud-icon.webp" rel="icon" type="image/webp">
+  <link href="assets/css/vendor/tabler-1.8.5.min.css" rel="stylesheet">
+  <link href="assets/css/typography-vi.css" rel="stylesheet">
+  <link href="assets/css/orders.css" rel="stylesheet">
+  <link href="assets/css/admin.css" rel="stylesheet">
+  <link href="assets/css/inventory.css" rel="stylesheet">
+  <link href="assets/css/operations.css" rel="stylesheet">
+  <script type="module" src="assets/js/admin.js"></script>
+</head>
+<body>
+  <header class="navbar bg-white">
+    <div class="container-xl">
+      <div class="d-flex align-items-center">
+        <a class="navbar-brand" href="/"><img src="assets/images/adobe/logo-dark.png" alt="Điểm Ảnh" width="135" height="33"></a>
+        <span class="console-name">Quản trị</span>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <a href="shop.html" class="btn btn-outline-secondary">
+          <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v10h16V10M3 10l2-6h14l2 6m-18 0a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M9 20v-5h6v5"/></svg>
+          Cửa hàng
+        </a>
+        <a href="account.html#don-hang" class="btn btn-icon btn-outline-secondary" aria-label="Tài khoản của tôi" title="Tài khoản của tôi">
+          <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+  <nav class="container-xl" aria-label="Quản trị cửa hàng">
+    <div class="admin-nav">
+      <a href="#tong-quan">Tổng quan</a>
+      <a href="#don-hang">Đơn hàng</a>
+      <a href="#thanh-vien">Thành viên</a>
+      <a href="#kho">Kho tài khoản</a>
+      <a href="#san-pham">Sản phẩm</a>
+      <a href="#nha-cung-cap" aria-current="page">Nhà cung cấp</a>
+      <a href="#cai-dat">Cài đặt</a>
+    </div>
+  </nav>
+  <main class="container-xl ops" id="ops" hidden></main>
+  <div id="ops-toast" role="status" hidden></div>
+  <dialog id="ops-dialog" class="ops" aria-labelledby="ops-title"></dialog>
+  <main class="container-xl" id="products-panel" hidden>
+    <div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-3">
+      <div><h1 class="page-title">Sản phẩm</h1>
+        <p class="text-secondary mt-2 mb-0">Mỗi gói có giá riêng. Tồn bán được gồm hàng nhà cung cấp và tài khoản Live nhập tay.</p>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <button class="btn" id="sync-stock">Cập nhật kho</button>
+        <button class="btn btn-dark" id="new-product">＋ Thêm sản phẩm</button>
+      </div>
+    </div>
+    <div class="product-tools">
+      <input class="form-control" type="search" id="product-search" aria-label="Tìm sản phẩm hoặc gói" placeholder="Tìm sản phẩm, gói hoặc nguồn hàng" maxlength="120">
+      <select class="form-select" id="product-filter" aria-label="Trạng thái của gói">
+        <option value="">Tất cả gói</option><option value="live">Đang bán</option>
+        <option value="empty">Hết hàng</option><option value="hidden">Đang ẩn</option>
+      </select>
+      <span id="product-count" class="text-secondary" role="status"></span>
+    </div>
+    <div id="product-message" class="stock-message" role="status" hidden></div>
+    <div id="product-list"></div>
+  </main>
+  <main class="container-xl" id="provider-panel">
+    <div class="page-header d-flex align-items-start justify-content-between gap-3 flex-wrap">
+      <div><h1 class="page-title">Nhà cung cấp</h1>
+        <p class="text-secondary mt-2 mb-0">RoboticVN · Chọn mặt hàng và biến thể để gắn với sản phẩm trong cửa hàng.</p>
+      </div>
+      <button id="provider-reload" class="btn">Làm mới dữ liệu</button>
+    </div>
+    <div class="card provider-profile" id="provider-profile" role="status"></div>
+    <div class="provider-layout">
+      <section class="card" aria-label="Danh mục RoboticVN">
+        <div class="card-body">
+          <h2 class="card-title mb-3" id="provider-count">Danh mục</h2>
+          <form id="provider-filter" role="search">
+            <input class="form-control" type="search" id="provider-query" placeholder="Tìm theo tên hoặc mã" aria-label="Tìm trong danh mục RoboticVN" maxlength="120">
+          </form>
+        </div>
+        <div id="provider-catalog" aria-live="polite"></div>
+        <button id="load-more" class="btn mx-3 my-2" hidden>Xem thêm</button>
+      </section>
+      <section class="card" id="provider-details" aria-label="Các biến thể" tabindex="-1"></section>
+    </div>
+  </main>
+  <dialog id="product-editor" aria-labelledby="editor-title">
+    <div class="card-header">
+      <h2 id="editor-title" class="card-title">Tạo sản phẩm tài khoản</h2>
+      <button type="button" class="btn-close ms-auto" aria-label="Đóng biểu mẫu" id="product-close"></button>
+    </div>
+    <form id="product-form" class="card-body">
+      <div id="target-group" hidden>
+        <label class="form-label" for="target-product">Sản phẩm và gói cần gắn</label>
+        <select id="target-product" class="form-select"></select>
+      </div>
+      <div id="parent-choice" hidden>
+        <label class="form-label" for="parent-product">Sản phẩm cha</label>
+        <select id="parent-product" class="form-select"></select>
+      </div>
+      <div id="custom-inputs">
+        <label class="form-label" for="account-name">Tên sản phẩm</label>
+        <input id="account-name" class="form-control" maxlength="120" placeholder="Ví dụ Adobe Creative Cloud" required>
+        <label class="form-label" for="account-description">Mô tả trên cửa hàng</label>
+        <textarea class="form-control" id="account-description" rows="2" maxlength="600" placeholder="Quyền lợi chung của các gói"></textarea>
+      </div>
+      <div id="plan-fields">
+        <div class="plan-fields-grid">
+          <div>
+            <label class="form-label" for="plan-name">Tên gói</label>
+            <input class="form-control" id="plan-name" maxlength="80" placeholder="Ví dụ Pro · 3 tháng" required>
+          </div>
+          <div>
+            <label class="form-label" for="account-price">Giá bán</label>
+            <div class="input-group"><input id="account-price" type="text" inputmode="numeric" class="form-control" placeholder="Nhập giá" maxlength="13" required><span class="input-group-text">₫</span></div>
+          </div>
+        </div>
+        <label class="form-label" for="supplier-product">Nguồn RoboticVN (tùy chọn)</label>
+        <select id="supplier-product" class="form-select"></select>
+        <div id="variant-group" hidden>
+          <label class="form-label" for="supplier-variant">Biến thể lấy tồn kho</label>
+          <select id="supplier-variant" class="form-select"></select>
+        </div>
+        <div id="link-summary" class="mt-2 text-secondary" role="status"></div>
+        <label class="form-check mt-3"><input type="checkbox" class="form-check-input" id="account-visible"><span class="form-check-label">Hiển thị gói trong cửa hàng</span></label>
+      </div>
+      <p id="product-error" class="text-danger mt-3" role="alert"></p>
+      <div class="form-buttons">
+        <button id="product-cancel" type="button" class="btn">Hủy</button>
+        <button id="product-save" type="submit" class="btn btn-dark">Lưu sản phẩm</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

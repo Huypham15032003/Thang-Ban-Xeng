@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thanh toán — Điểm Ảnh</title>
+  <link href="assets/images/adobe/creative-cloud-icon.webp" rel="icon" type="image/webp">
+  <link href="assets/css/typography-vi.css" rel="stylesheet">
+  <link href="assets/css/navigation.css" rel="stylesheet">
+  <link href="assets/css/orders.css" rel="stylesheet">
+  <link href="assets/css/checkout.css" rel="stylesheet">
+  <script type="module" src="assets/js/checkout.js"></script>
+</head>
+<body>
+  <header><div class="wrap">
+    <a class="brand-link" href="/" aria-label="Điểm Ảnh – Trang chủ"><img width="360" height="88" src="assets/images/adobe/logo-dark.png" alt="Điểm Ảnh"></a>
+    <a class="history-link" href="account.html#don-hang">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21V3ZM9 8h6m-6 4h4"/></svg>
+      Đơn hàng của tôi
+    </a>
+  </div></header>
+  <main class="wrap">
+    <div id="notice" role="status">Đang tải giỏ hàng…</div>
+    <form id="checkout" hidden>
+      <nav aria-label="Tiến trình"><a href="shop.html#gio-hang">Giỏ hàng</a><span aria-hidden="true">›</span><strong aria-current="step">Thanh toán</strong></nav>
+      <h1>Thanh toán</h1>
+      <div class="columns">
+        <section class="information">
+          <h2>Thông tin nhận hàng</h2>
+          <label for="recipient">Email nhận sản phẩm</label>
+          <input type="email" id="recipient" required maxlength="254" autocomplete="email" aria-describedby="email-note" placeholder="ban@example.com">
+          <p id="email-note">Bạn có thể dùng email khác với email đăng nhập.</p>
+          <h2>Phương thức thanh toán</h2>
+          <label class="method"><input type="radio" name="method" value="transfer" checked>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 9-5 9 5v1H3V8Zm3 4v5m6-5v5m6-5v5M3 20h18"/></svg>
+            <strong>Chuyển khoản ngân hàng</strong>
+            <span>Thử nghiệm</span>
+          </label>
+          <label class="method"><input type="radio" name="method" value="wallet" id="wallet">
+            <strong>Ví thử nghiệm</strong><span id="balance"></span>
+          </label>
+          <p class="hint">Không chuyển tiền thật. Nếu chọn ví, đơn sẽ trừ xu thử nghiệm theo tỷ lệ 1 xu = 1 ₫.</p>
+        </section>
+        <section class="summary" aria-labelledby="summary-title">
+          <div class="order-pair"><h2 id="summary-title">Đơn hàng</h2><a href="shop.html#gio-hang">Sửa giỏ hàng</a></div>
+          <div id="items"></div>
+          <label for="voucher">Mã giảm giá</label>
+          <div class="coupon"><input id="voucher" maxlength="40" autocomplete="off" placeholder="Nhập mã nếu có">
+            <button type="button" id="apply">Áp dụng</button>
+          </div>
+          <div id="savings" aria-live="polite"></div>
+          <div class="order-pair total"><strong>Tổng cộng</strong><strong id="total"></strong></div>
+          <p>Giá minh họa, chưa thu tiền thật.</p>
+          <div id="error" role="alert" hidden></div>
+          <button class="primary" id="submit" type="submit">Tạo đơn thử nghiệm <span aria-hidden="true">→</span></button>
+        </section>
+      </div>
+    </form>
+    <section class="receipt" id="receipt" hidden aria-labelledby="success">
+      <svg width="56" height="56" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#ddf7ed"/><path d="m14 24 7 7 14-15" stroke="#126342" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h1 tabindex="-1" id="success">Đã tạo đơn thử nghiệm</h1>
+      <p>Đơn đã được lưu trong tài khoản của bạn. Bạn không cần chuyển tiền.</p>
+      <div class="order-pair" id="receipt-head"><strong id="code"></strong></div>
+      <div id="receipt-items"></div>
+      <div class="order-pair total"><strong>Tổng cộng</strong><strong id="receipt-total"></strong></div>
+      <p id="destination"></p>
+      <a class="primary" href="account.html#don-hang">Xem đơn hàng của tôi</a>
+      <a class="back" href="shop.html">Tiếp tục mua sắm</a>
+    </section>
+    <noscript>Vui lòng bật JavaScript để kiểm tra giỏ hàng.</noscript>
+  </main>
+</body>
+</html>

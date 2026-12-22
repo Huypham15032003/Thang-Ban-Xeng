@@ -1,0 +1,226 @@
+.account-page {
+  padding-block: clamp(22px, 3.3vw, 54px) clamp(56px, 6vw, 90px);
+  scroll-margin-top: 80px;
+}
+.account-page [hidden] { display: none !important; }
+.account-layout {
+  display: grid;
+  grid-template-columns: minmax(0,1.14fr) minmax(0,1fr);
+  min-height: 576px;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  background-color: #fff;
+}
+.account-art {
+  background: #131324;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.scene { position: absolute; inset: 0; container-type: size; }
+/* Show the animated room on the left of Sage. The live labels are native
+   Vietnamese text outside the component, instead of its ASCII-only font. */
+.scene sage-status {
+  display: block;
+  position: absolute;
+  max-width: none;
+  width: max(231cqw, 465cqh);
+  height: auto;
+  left: 50%;
+  top: 50%;
+  transform: translate(min(-20%, calc(-50cqw - 1.1%)), -50%);
+}
+@media (min-width: 992px) {
+  .scene sage-status[state="waiting"] {
+    transform: translate(clamp(-21.3%, calc(50cqw - 31.3%), -19.6%), -50%);
+  }
+}
+#motion {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  bottom: 15px;
+  right: 15px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ffffff70;
+  border-radius: 50%;
+  background: #0a091bd9;
+  color: #fff;
+  padding: 0;
+}
+#motion:focus-visible { outline-color: white; }
+#motion:not(.paused) path:last-child, #motion.paused path:first-child { display: none; }
+.account-content {
+  align-self: center;
+  min-width: 0;
+  width: min(100%, 480px);
+  margin: auto;
+  padding: 38px clamp(24px, 3.1vw, 40px);
+  overflow-wrap: anywhere;
+}
+.account-page h1 {
+  color: var(--ink);
+  font-size: clamp(32px, 3vw, 42px);
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -.03em;
+  margin: 0 0 7px;
+}
+.account-page h1:focus { outline: 0; }
+.account-page h2, .account-page h3 { color: var(--ink); font-size: 19px; line-height: 1.45; margin: 0 0 6px; }
+.account-page p { font-size: 16px; line-height: 1.6; color: var(--muted); margin: 0; }
+#login-title {
+  font-size: clamp(25px, 2.55vw, 36px);
+  margin-bottom: 22px;
+  text-wrap: balance;
+}
+.auth-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 23px;
+  border-bottom: 1px solid #d8d9de;
+}
+.auth-modes a {
+  display: grid;
+  place-items: center;
+  min-height: 47px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1.4;
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+}
+.auth-modes a:hover { color: var(--accent); background: #fff8f5; }
+.auth-modes [aria-current] { color: var(--accent); border-bottom-color: currentColor; }
+#tai-khoan { max-width: 400px; margin-inline: auto; scroll-margin-top: 115px; }
+#password-form { display: grid; gap: 13px; margin: 0; }
+.auth-field { min-width: 0; }
+.auth-field label {
+  display: block;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+  margin: 0 0 6px;
+}
+.auth-field input {
+  width: 100%;
+  height: 46px;
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  background: #fff;
+  border: 1px solid #acafb8;
+  border-radius: 10px;
+  box-shadow: none;
+  scroll-margin-top: 110px;
+}
+#keep-password { display: block; width: 100%; max-width: 744px; }
+#new-password-field label { margin-bottom: 0; }
+#keep-password[aria-invalid=true] { outline: 3px solid var(--accent); outline-offset: 2px; }
+.auth-field input::placeholder { color: #717581; opacity: 1; }
+.auth-field input:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
+.auth-field input[aria-invalid=true] { border-color: var(--accent); outline-color: var(--accent); }
+.password-row { position: relative; }
+.password-row input { padding-right: 48px; }
+.password-toggle {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--muted);
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+}
+.password-toggle:hover { color: var(--accent); }
+.password-row input[type=password] + button .eye-slash { display: none; }
+.password-row input::-ms-reveal { display: none; }
+#password-error { color: #a1250a; font-size: 14px; line-height: 1.45; }
+#password-submit { margin: 5px 0 0; background: var(--accent); }
+#password-submit:is(:hover, :focus-visible) { background: #9f2706; }
+.account-action, .account-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  border: none;
+  padding: 12px 15px;
+  line-height: 1.4;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.account-action { border-radius: 28px; background-color: var(--ink); color: #fff; }
+.account-action:hover, .account-action:focus-visible { color: #fff; background-color: var(--accent); }
+.account-text { background: transparent; color: var(--muted); margin-top: 14px; }
+.account-text:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.account-page button:disabled { opacity: .65; cursor: progress; }
+#google-button { width: 100%; min-height: 40px; }
+#google-button:empty { min-height: 0; }
+#google-button > div { margin-inline: auto; }
+.auth-divider { display: flex; align-items: center; gap: 14px; font-size: 14px; color: var(--muted); margin-block: 15px; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--edge); }
+#google-note, #account-provider {
+  font-size: 14px;
+  margin-top: 12px;
+  line-height: 1.55;
+}
+#google-note:empty { display: none; }
+#google-note { text-align: center; }
+#google-retry { font-size: 15px; margin: 0; }
+#account-message { margin-top: 16px; font-size: 15px; color: #982c10; }
+.account-sidebar { display: contents; }
+#customer { padding: 24px; overflow-wrap: anywhere; }
+#customer .account-action { margin-top: 18px; }
+.customer-links { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.customer-links .account-text { width: auto; padding-inline: 0; font-size: 15px; margin-top: 4px; }
+#customer-name { font-weight: 750; }
+#account-provider { margin-top: 3px; }
+#admin-link, #history details a { display: inline-block; font-weight: 750; font-size: 15px; margin-top: 12px; color: var(--accent); }
+#history { border-top: 1px solid var(--edge); padding: 12px 0; margin-top: 20px; font-size: 15px; }
+#history details { padding: 10px 0 16px; border-bottom: 1px solid var(--edge); }
+#history summary { color: var(--ink); list-style: none; cursor: pointer; }
+#history summary::-webkit-details-marker { display: none; }
+#history summary::after { content: "Xem chi tiết ⌄"; color: var(--accent); font-size: 14px; font-weight: 750; }
+#history details[open] summary::after { content: "Thu gọn ⌃"; }
+#history .order-line { grid-template-columns: 1fr auto; }
+#history .order-line img { display: none; }
+#history .order-lines { padding-left: 0; }
+#history p { font-size: 14px; }
+.account-layout:has(#don-hang:not([hidden])) { grid-template-columns: minmax(300px,.55fr) minmax(0,1fr); min-height: 0; }
+.account-sidebar:has(#customer:not([hidden])) { display: block; background: #f7f7f9; min-width: 0; }
+.account-layout:has(#don-hang:not([hidden])) .account-art { aspect-ratio: 2/1; }
+.account-content:has(#don-hang:not([hidden])) { width: 100%; max-width: none; margin: 0; align-self: start; }
+@media (max-width: 991px) {
+  .account-layout:has(#don-hang:not([hidden])) .account-art { display: none; }
+  #customer { padding: 18px 22px 8px; }
+  #customer .account-action { display: none; }
+  .account-layout #orders-title { font-size: clamp(24px,6vw,32px); }
+}
+@media (max-width: 991px) {
+  #motion { right: 8px; bottom: 8px; }
+  .account-page { scroll-margin-top: 68px; padding-top: 8px; }
+  .account-layout { display: block; min-height: 0; }
+  .account-art { width: 100%; aspect-ratio: 2 / 1; }
+  .account-content { padding: 25px 22px 28px; }
+  #login-title { margin-bottom: 12px; }
+  .auth-modes { margin-bottom: 18px; }
+  .account-content { max-width: 444px; }
+}
+@media (max-width: 430px) {
+  #password-form { gap: 12px; }
+}
+@media (max-width: 359px) {
+  .account-content { padding-inline: 15px; }
+}

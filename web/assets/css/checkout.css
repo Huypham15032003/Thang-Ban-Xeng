@@ -1,0 +1,70 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: #f8f8f9; margin: 0; color: var(--ink); font-size: 16px; line-height: 1.55; }
+.wrap { width: min(1100px, 90%); margin: auto; }
+header { background: white; border-bottom: 1px solid var(--edge); }
+header .wrap, .history-link, nav, .method, .primary { display: flex; align-items: center; }
+header .wrap { min-height: 80px; justify-content: space-between; }
+.history-link { gap: 7px; font-size: 15px; }
+a { font-weight: 750; text-decoration: none; color: inherit; }
+a:hover, nav strong, .summary a { color: var(--accent); }
+nav { gap: 14px; color: var(--muted); font-size: 15px; margin-bottom: 10px; }
+nav span { font-size: 22px; color: #767b88; }
+main { padding: clamp(24px,4vw,58px) 0 75px; }
+h1,h2,p { margin: 0; }
+h1 { font-size: clamp(32px,4vw,46px); line-height: 1.18; font-weight: 800; letter-spacing: -.035em; margin-bottom: 34px; }
+h1:focus { outline: none !important; }
+h2 { font-size: 22px; line-height: 1.35; letter-spacing: -.02em; }
+p { color: var(--muted); font-size: 15px; }
+.columns { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,.94fr); gap: clamp(32px,6vw,80px); align-items: start; }
+.information h2 { margin-bottom: 20px; }
+label { display: block; font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+input { font: inherit; padding: 13px 16px; color: var(--ink); border: 1px solid #bfc1c9; border-radius: 10px; width: 100%; }
+#email-note { margin: 9px 0 30px; padding-bottom: 30px; border-bottom: 1px solid #dedfe4; }
+.method { background: white; border: 1px solid #dadbe0; border-radius: 12px; padding: 18px; gap: 13px; }
+.method svg { color: var(--accent); flex-shrink: 0; }
+.method strong { text-wrap: balance; }
+.method span { margin-left: auto; font-size: 13px; font-weight: 750; color: #a62a06; background: #ffede6; padding: 4px 10px; border-radius: 20px; white-space: nowrap; }
+.hint { margin-top: 13px; }
+.method { cursor:pointer; }
+.method:has(:checked) { border-color:var(--accent); }
+.method input { width:18px;height:18px;flex:none;accent-color:var(--accent);margin:0; }
+.coupon { display:flex;gap:8px; }
+.coupon input { min-width:0;text-transform:uppercase; }
+.coupon input::placeholder {text-transform:none;}
+.coupon button { border:1px solid var(--edge);font:700 15px var(--font-primary);background:#f6f6f8;border-radius:10px;color:var(--ink);padding:0 16px;flex:none;cursor:pointer; }
+#savings { margin:16px 0;color:#156544;overflow-wrap:anywhere;font-size:15px; }
+@media(max-width:420px){.method svg{display:none;} .method {flex-wrap:wrap;}}
+.summary, .receipt, #notice { background: white; border: 1px solid var(--edge); border-radius: 19px; padding: clamp(21px,2.5vw,32px); box-shadow: 0 6px 24px #14172206; }
+.summary a { font-size: 14px; }
+.summary a:hover { text-decoration: underline; }
+.summary > div:first-child { margin: 0; border-bottom: 1px solid var(--edge); padding-bottom: 18px; }
+.total { border-top: 1px solid var(--edge); padding-top: 20px; margin-top: 0; }
+.total strong:last-child { font-size: clamp(21px,2vw,26px); font-weight: 800; letter-spacing: -.02em; }
+.primary { color: white; background: var(--accent); width: 100%; padding: 13px 20px; min-height: 54px; justify-content: center; gap: 10px;
+  border-radius: 32px; border: 0; cursor: pointer; font: 750 16px/1.5 var(--font-primary); margin-top: 24px; }
+.primary span { font-size: 22px; line-height: 1; }
+.primary:hover { background: #9e2806; color: white; }
+.primary:disabled { opacity: .65; cursor: progress; }
+#error { margin-top: 12px; color: #a92113; font-size: 15px; }
+.receipt, #notice { max-width: 590px; margin: 2vh auto; overflow-wrap: anywhere; }
+.receipt h1, #notice h1 { margin: 12px 0; font-size: clamp(26px,3vw,34px); }
+#receipt-head { margin: 24px 0 0; padding-top: 22px; border-top: 1px solid var(--edge); }
+.back { display: block; text-align: center; margin-top: 18px; }
+@media (max-width: 860px) {
+  .columns { grid-template-columns: 1fr; }
+  main.wrap { max-width: 595px; }
+}
+@media (max-width: 560px) {
+  .brand-link { width: 124px; }
+  .history-link { font-size: 13px; gap: 4px; }
+  header .wrap { min-height: 66px; }
+  h1 { margin-bottom: 24px; }
+  h2 { font-size: 20px; }
+  .method { font-size: 15px; gap: 10px; padding: 14px; }
+  .method span { padding: 4px 7px; font-size: 12px; }
+  .method svg { width: 22px; }
+  .order-line img { width: 40px; height: 40px; }
+  .summary, .receipt, #notice { padding: 18px; }
+  #email-note { margin-bottom: 22px; padding-bottom: 22px; }
+}

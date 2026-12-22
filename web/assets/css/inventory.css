@@ -1,0 +1,105 @@
+.admin-nav { flex-wrap: wrap; gap: 0 24px; }
+#product-search { max-width: 300px; }
+#product-editor { width: min(94vw,600px); }
+#product-editor .form-label { margin-top: 15px; font-size: 15px; font-weight: 700; }
+#product-editor .form-control, #product-editor .form-select { font-size: 16px; min-height: 44px; }
+#product-editor select { text-overflow: ellipsis; }
+#product-editor .form-check-input { margin-left: 0; }
+#product-editor .form-check { display: flex; align-items: center; gap: 10px; padding-left: 0; }
+.stock-message { padding: 12px 21px; background: #f4f6fa; color: #404658; }
+.provider-profile { padding: 18px 22px; display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 14px 48px; margin-bottom: 20px; }
+.provider-profile strong { font-size: 17px; }
+.provider-layout { display: grid; grid-template-columns: minmax(280px,.72fr) minmax(0,1.35fr); gap: 22px; align-items: start; }
+#provider-catalog { max-height: 62vh; overflow-y: auto; padding: 0 12px 12px; }
+.catalog-choice { display: block; text-align: left; width: 100%; border: 0; border-radius: 8px; padding: 12px; background: none; font-weight: 600; color: inherit; overflow-wrap: anywhere; }
+.catalog-choice:hover { background: #f4f5f8; }
+.catalog-choice[aria-pressed="true"] { color: #9d2804; background: #fff0e7; }
+#provider-details { overflow-wrap: anywhere; }
+#provider-details:focus { outline: none; }
+.provider-text { white-space: pre-line; max-height: 180px; overflow-y: auto; font-size: 15px; line-height: 1.6; }
+.supplier-variant { padding: 17px 22px 22px; }
+.supplier-variant h3 { font-size: 18px; font-weight: 750; }
+.supplier-variant details { margin: 10px 0 16px; }
+.supplier-variant summary { font-weight: 700; color: #af310a; cursor: pointer; }
+@media (max-width: 800px) {
+  .provider-layout { grid-template-columns: minmax(0,1fr); }
+  #provider-catalog { max-height: 36vh; }
+  #product-search { max-width: none; }
+}
+@media (max-width: 560px) {
+  .admin-nav { justify-content: space-between; gap: 0 4px; }
+  .admin-nav a { font-size: 14px; padding: 14px 0 12px; }
+  .provider-profile { gap: 14px; }
+  .provider-profile > div { width: 100%; }
+}
+@media (max-width: 370px) {
+  .admin-nav { display: grid; grid-template-columns: 1fr 1fr; }
+  .admin-nav a { text-align: center; }
+}
+
+.supplier-variant{border-top:1px solid #e2e5ea}
+.product-tools,.plan-head,.group-heading,.plan-actions,.form-buttons{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap
+}
+.product-tools{margin-bottom:20px}
+.product-tools #product-search{max-width:400px;flex:1 1 295px}
+.product-tools .form-select{width:auto;min-width:160px}
+.product-tools .form-control,.product-tools .form-select{min-height:44px;font-size:16px}
+.product-tools #product-count{margin-left:auto;font-size:15px}
+.stock-message{margin:0 0 16px;background:#eef4fa;padding:12px 16px;border-radius:10px}
+.plan-group{margin-bottom:24px;overflow:hidden;overflow-wrap:anywhere}
+.plan-head{gap:16px;padding:22px 24px;justify-content:space-between}
+.group-heading{flex:1 1 300px;flex-wrap:nowrap;min-width:0;gap:15px}
+.group-heading img{flex:none}
+.group-heading .card-title{font-size:20px;line-height:1.35}
+.group-description{max-width:640px;margin:4px 0 0;color:#586372;white-space:pre-line;font-size:15px}
+.plan-actions{gap:8px}
+.plan-table{width:100%;table-layout:fixed;color:#222936}
+.plan-table th,.plan-table td{text-align:left;border-top:1px solid #e6e9ee;vertical-align:middle;padding:16px 12px;font-size:15px}
+.plan-table th{background:#f7f8fa;font-size:14px;padding-block:12px;color:#505b6c;font-weight:650}
+.plan-table th:first-child,.plan-table td:first-child{padding-left:24px;width:20%}
+.plan-table th:nth-child(2){width:15%}
+.plan-table th:nth-child(3){width:22%}
+.plan-table th:nth-child(4),.plan-table th:nth-child(5){width:10%}
+.plan-table th:last-child,.plan-table td:last-child{text-align:right;width:23%;padding-right:24px}
+.plan-table .plan-actions{justify-content:end}
+.plan-table .btn{min-height:37px;font-size:14px;padding:7px 13px}
+.plan-table small{color:#586372;display:block;line-height:1.4;margin-top:3px;font-size:14px}
+.plan-table .plan-paused{color:#835306}
+.plan-table .in-stock{color:#08735c}
+.plan-table .out-stock{color:#a63111}
+.plan-table tbody tr:hover{background:#fcfcfc}
+.plan-fields-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:18px}
+.form-buttons{justify-content:flex-end;margin-top:20px;border-top:1px solid #e4e7ed;padding-top:16px}
+.form-buttons .btn{min-height:44px}
+#product-editor .card-header{position:sticky;top:0;z-index:2;background:white}
+#product-editor .card-body{padding-top:4px}
+@media(max-width:1040px){
+  .plan-table th:last-child,.plan-table td:last-child{padding-right:12px}
+  .plan-table .btn{padding:7px 9px}
+  .plan-table th,.plan-table td{padding-inline:7px}
+}
+@media(max-width:850px){
+  .plan-table,.plan-table tbody,.plan-table tr{display:block;width:100%}
+  .plan-table thead{display:none}
+  .plan-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);padding:17px 18px 19px;gap:13px 12px;border-top:1px solid #e1e4ea}
+  .plan-table td,.plan-table td:first-child,.plan-table td:last-child{display:block;width:auto;border:0;padding:0;font-size:15px}
+  .plan-table td:first-child{grid-column:1/3}
+  .plan-table td:nth-child(2){text-align:right;font-weight:700}
+  .plan-table td:nth-child(n+3):nth-child(-n+5)::before{content:attr(data-label);display:block;font-size:14px;margin-bottom:4px;color:#536072}
+  .plan-table td:nth-child(5){text-align:right}
+  .plan-table td:nth-child(4){text-align:center}
+  .plan-table td:last-child{grid-column:1/-1}
+  .plan-table .btn{flex:1;min-height:42px}
+  .plan-head{padding:18px}
+  .product-tools #product-count{margin-left:0}
+}
+@media(max-width:580px){
+  .group-heading .card-title{font-size:18px}
+  .plan-head>.plan-actions{width:100%}
+  .plan-head>.plan-actions button{flex:1;padding-inline:4px}
+  .product-tools .form-select{flex:1}
+  .product-tools #product-count{font-size:14px}
+  .plan-fields-grid{grid-template-columns:1fr;gap:0}
+  .form-buttons button{flex:1}
+}

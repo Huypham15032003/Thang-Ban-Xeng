@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+
+<html lang="vi">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta content="Đăng ký hoặc đăng nhập Điểm Ảnh để xem giỏ hàng và đơn hàng của bạn." name="description"/>
+<title>Đăng nhập và đăng ký — Điểm Ảnh</title>
+<link href="assets/css/plugins/plugins.css" rel="stylesheet"/>
+<link href="assets/css/plugins/magnifying-popup.css" rel="stylesheet"/>
+<link href="assets/css/vendor/bootstrap.min.css" rel="stylesheet"/>
+<link href="assets/fonts/rt-icon.css" rel="stylesheet"/>
+<link href="assets/css/style.css" rel="stylesheet"/>
+<link href="assets/images/adobe/creative-cloud-icon.webp" rel="icon" type="image/webp"/>
+<link href="assets/css/typography-vi.css" rel="stylesheet"/>
+<link href="assets/css/navigation.css" rel="stylesheet"/>
+<link href="assets/css/account.css" rel="stylesheet"/>
+<link href="assets/css/orders.css" rel="stylesheet"/>
+<script defer src="assets/js/navigation.js"></script>
+<script defer src="assets/pixel-worlds/sage.js"></script>
+<script defer src="assets/pixel-worlds/keep/keep.js"></script>
+<link href="assets/css/cart.css" rel="stylesheet"/>
+<script type="module" src="assets/js/account.js"></script>
+</head>
+<body class="home-one account-page-body">
+<!-- progress area start -->
+<button class="progress-wrap" type="button" aria-label="Về đầu trang">
+<svg aria-hidden="true" class="progress-circle svg-content" height="100%" viewbox="-1 -1 102 102" width="100%">
+<path d="M50,1 a49,49 0 0,1 0,98 a49,49 0 0,1 0,-98" style="transition: stroke-dashoffset 10ms linear 0s; stroke-dasharray: 307.919, 307.919; stroke-dashoffset: 307.919;">
+</path>
+</svg>
+</button>
+<!-- progress area end -->
+<header class="site-header">
+  <div class="container header-row">
+    <a class="brand-link" href="index.html" aria-label="Điểm Ảnh – Trang chủ">
+      <img src="assets/images/adobe/logo-dark.png" alt="Điểm Ảnh" width="360" height="88"/>
+    </a>
+    <button class="menu-toggle" type="button" aria-label="Mở menu" aria-expanded="false" aria-controls="site-nav">
+      <svg aria-hidden="true" width="24" height="24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M3 5h18M3 12h18M3 19h18"/><path d="M5 5l14 14M5 19 19 5"/>
+      </svg>
+    </button>
+    <nav class="site-nav" id="site-nav" aria-label="Điều hướng chính">
+      <a href="index.html">Trang chủ</a>
+      <a href="shop.html">Cửa hàng</a>
+      <details class="help-menu">
+        <summary>Hỗ trợ<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 6 5 5 5-5"/></svg></summary>
+        <div class="help-links">
+          <a href="index.html#huong-dan">Hướng dẫn sử dụng</a>
+          <a href="index.html#hoi-dap">Câu hỏi thường gặp</a>
+        </div>
+      </details>
+    </nav>
+    <div class="shop-tools">
+      <button class="cart-trigger" type="button" aria-label="Giỏ hàng" aria-haspopup="dialog" aria-controls="shop-cart">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
+          <path d="M2 3h2.7l2.5 12a1.5 1.5 0 0 0 1.5 1.2H19m-13.5-10H22l-2.4 7H7"/>
+          <circle cx="9" cy="20" r="1.15"/><circle cx="18" cy="20" r="1.15"/>
+        </svg>
+        <span class="cart-badge" hidden></span>
+      </button>
+      <a class="site-account" aria-current="page" data-account-link href="account.html">
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8">
+          <circle cx="12" cy="7.5" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>
+        </svg>
+        <span>Đăng nhập</span>
+      </a>
+    </div>
+  </div>
+</header>
+<main class="account-page container" id="account-page">
+  <noscript><p>Vui lòng bật JavaScript để đăng ký hoặc đăng nhập.</p></noscript>
+  <div class="account-layout">
+    <div class="account-sidebar">
+      <div class="account-art">
+        <div class="scene" aria-hidden="true">
+          <sage-status state="reading" label="Điểm Ảnh"></sage-status>
+        </div>
+        <button type="button" id="motion" aria-label="Tạm dừng hoạt ảnh" hidden>
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
+            <path d="M5 4h5v16H5zm9 0h5v16h-5z"/><path d="M6 3v18l15-9z"/>
+          </svg>
+        </button>
+      </div>
+      <div id="customer" hidden>
+        <h2 id="customer-name"></h2>
+        <p id="customer-email"></p>
+        <p id="account-provider"></p>
+        <a id="admin-link" href="admin.html" hidden>Quản trị cửa hàng ↗</a>
+        <button type="button" class="account-action" data-open-cart aria-haspopup="dialog">Xem giỏ hàng</button>
+        <div class="customer-links">
+          <a href="shop.html" class="account-text">Xem cửa hàng</a>
+          <button id="account-logout" type="button" class="account-text">Đăng xuất</button>
+        </div>
+      </div>
+    </div>
+    <div class="account-content">
+      <p id="checking" role="status">Đang kiểm tra tài khoản…</p>
+      <section id="tai-khoan" aria-labelledby="login-title" hidden>
+        <h1 id="login-title">Tài khoản Điểm Ảnh</h1>
+        <p id="admin-help" class="mb-4" hidden>Tiếp tục bằng tài khoản Google được cấp quyền quản trị Điểm Ảnh.</p>
+        <nav class="auth-modes" aria-label="Đăng nhập hoặc đăng ký">
+          <a id="mode-login" href="account.html#tai-khoan" aria-current="page">Đăng nhập</a>
+          <a id="mode-register" href="account.html#dang-ky">Đăng ký</a>
+        </nav>
+        <form id="password-form" method="post" action="/api/account/password" novalidate>
+          <div class="auth-field">
+            <label for="auth-email">Email</label>
+            <input id="auth-email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required placeholder="ban@example.com"/>
+          </div>
+          <div class="auth-field" id="login-password-field">
+            <label for="auth-password">Mật khẩu</label>
+            <div class="password-row">
+              <input id="auth-password" name="password" type="password" required minlength="8" autocomplete="current-password" placeholder="Nhập mật khẩu"/>
+              <button type="button" class="password-toggle" aria-controls="auth-password" aria-label="Hiện mật khẩu">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>
+                  <path class="eye-slash" d="M3 3l18 18"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="auth-field" id="new-password-field" hidden>
+            <label id="new-password-label">Mật khẩu mới</label>
+            <keep-field id="keep-password" name="password" placeholder="Tạo mật khẩu" autocomplete="new-password" aria-label="Mật khẩu mới"></keep-field>
+          </div>
+          <div class="auth-field" id="confirm-field" hidden>
+            <label for="auth-confirm">Xác nhận mật khẩu</label>
+            <div class="password-row">
+              <input id="auth-confirm" name="confirm" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu" disabled/>
+              <button type="button" class="password-toggle" aria-controls="auth-confirm" aria-label="Hiện mật khẩu xác nhận">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>
+                  <path class="eye-slash" d="M3 3l18 18"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <p id="password-error" role="alert" hidden></p>
+          <button class="account-action" id="password-submit" type="submit">Đăng nhập</button>
+        </form>
+        <div id="google-area" hidden>
+          <div class="auth-divider">hoặc</div>
+          <div id="google-button"></div>
+          <p id="google-note" role="status"></p>
+          <button type="button" id="google-retry" class="account-text" hidden>Thử lại với Google</button>
+        </div>
+      </section>
+      <section id="don-hang" aria-labelledby="orders-title" hidden>
+        <h1 id="orders-title" tabindex="-1">Đơn hàng của tôi</h1>
+        <p>Đơn thử nghiệm, chưa thu tiền thật.</p>
+        <div id="history" aria-live="polite">Đang tải đơn hàng…</div>
+        <nav class="order-pager" id="history-pages" aria-label="Các trang đơn hàng" hidden>
+          <button type="button">Trước</button><span></span><button type="button">Sau</button>
+        </nav>
+      </section>
+      <p id="account-message" role="status" hidden></p>
+      <button type="button" id="account-retry" class="account-text" hidden>Thử lại</button>
+    </div>
+  </div>
+</main>
+<footer class="site-footer" id="rts-footer">
+  <div class="container">
+    <div class="footer-main">
+      <div class="footer-brand">
+        <a class="brand-link" href="index.html" aria-label="Điểm Ảnh – Trang chủ">
+          <img src="assets/images/adobe/logo-dark.png" alt="Điểm Ảnh" width="360" height="88"/>
+        </a>
+        <p>Phần mềm cho thiết kế, chỉnh ảnh và dựng phim.</p>
+      </div>
+      <nav aria-label="Khám phá">
+        <h2>Khám phá</h2>
+        <a href="index.html#gioi-thieu">Giới thiệu</a>
+        <a href="shop.html">Cửa hàng</a>
+      </nav>
+      <nav aria-label="Hỗ trợ">
+        <h2>Hỗ trợ</h2>
+        <a href="index.html#huong-dan">Hướng dẫn sử dụng</a>
+        <a href="index.html#hoi-dap">Câu hỏi thường gặp</a>
+        <a href="account.html#don-hang">Đơn hàng của tôi</a>
+      </nav>
+    </div>
+    <div class="footer-note">
+      <span>© Điểm Ảnh</span>
+      <span>Bản xem trước · Giá minh họa</span>
+    </div>
+  </div>
+</footer>
+<script defer src="assets/js/plugins/jquery.js"></script>
+<!-- main js here -->
+<script defer src="assets/js/main.js"></script>
+</body></html>
