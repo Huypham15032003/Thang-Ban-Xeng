@@ -150,3 +150,26 @@
   #price-comparison .price-difference{grid-template-columns:1fr;gap:2px}
   .price-vs-suggestion,.price-difference strong{text-align:left}
 }
+
+.group-title-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px}
+.category-badge{
+  display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;
+  background:#eef3fa;color:#28466d;font-size:13px;font-weight:650;line-height:1.4
+}
+.catalog-choice-title{display:block}
+.catalog-choice-category{display:block;font-size:13px;font-weight:500;color:#5a6577;margin-top:2px}
+.catalog-choice[aria-pressed="true"] .catalog-choice-category{color:#9d2804}
+#provider-import-dialog{width:min(94vw,540px);max-width:94vw}
+#provider-import-dialog .form-label{margin-top:12px;font-size:15px;font-weight:700}
+#provider-import-dialog .form-select{font-size:16px;min-height:44px}
+#provider-import-dialog .form-check{display:flex;align-items:center;gap:10px;padding-left:0}
+#provider-import-dialog .form-check-input{margin-left:0}
+.import-report{margin-bottom:20px}
+.import-report-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.import-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+.import-stat{background:#f7f9fc;border:1px solid #e2e6ee;border-radius:10px;padding:10px 12px}
+.import-stat span{display:block;font-size:13px}
+.import-stat strong{display:block;font-size:20px;font-variant-numeric:tabular-nums;margin-top:2px}
+.import-report details summary{font-weight:650;color:#a12b05;cursor:pointer}
+.import-detail-list{margin:8px 0 0;padding-left:18px;max-height:180px;overflow-y:auto;font-size:14px;color:#3d4656}
+.import-detail-list li{margin-bottom:4px}

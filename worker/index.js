@@ -474,6 +474,11 @@ async function handleAccount(req,env,path) {
       if (req.method!=="GET") fail("method",405);
       return json(await stock.supplier(new URL(req.url).searchParams));
     }
+    if (path==="/api/account/admin/supplier/import") {
+      if (req.method!=="POST") fail("method",405);
+      if (!shop) fail("store_unavailable",503);
+      return shop.management(req,"supplier-import",actor);
+    }
     if (path==="/api/account/admin/products") {
       if (req.method==="GET") return json(await stock.products(new URL(req.url).searchParams.has("refresh")));
       if (req.method==="POST") return shop?shop.management(req,"products",actor):json(await stock.save(await readJSON(req)));

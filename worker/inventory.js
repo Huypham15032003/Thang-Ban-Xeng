@@ -1,22 +1,42 @@
+import { defaultMarkup, suggestPlan } from "../web/assets/js/plan-suggestions.js";
+import { classifySupplierProduct, defaultCategory, extractSupplierCategory, normalizeCategory, trimText } from "../web/assets/js/catalog-categories.js";
+
 // Only metadata is read. No generic proxy, wallet writes, order or delivery calls.
-export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,readShop}) {
+export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,readShop,importTimeBudgetMs=8500}) {
   const validId=id=>typeof id==="string" && /^[A-Za-z0-9_-]{1,128}$/.test(id);
   const string=(value,max=5000)=>typeof value==="string"?value.trim().slice(0,max):"";
   const currencies=data=>Object.fromEntries(Object.entries(data || {}).filter(([currency,amount])=>
     /^[a-z]{3,8}$/i.test(currency) && typeof amount==="number" && Number.isFinite(amount)));
+  const defaultCategoryFor=row=>row?.groupId==="creative-cloud" || row?.product_id==="creative-cloud"
+    ? "Thiết kế & Đồ họa"
+    : defaultCategory;
+  const rowCategory=row=>normalizeCategory(row?.category) || defaultCategoryFor(row);
+  const displayCacheTtl=300;
+  const cartCacheTtl=30;
+  const refreshConcurrency=4;
   // Cost shares the stock snapshot and its expiry. Never put it in the public catalog or cart.
   const cacheVariant=v=>({quantity:v.available_quantity,available:v.in_stock,costVnd:v.costVnd,title:v.title});
-  async function get(path) {
+  async function budgetStatus() {
+    const time=now();
+    await sql("DELETE FROM shop_supplier_requests WHERE requested<=?",time-61).run();
+    const row=await sql("SELECT COUNT(*) AS used, MIN(requested) AS oldest FROM shop_supplier_requests").first();
+    const used=row?.used||0;
+    const remaining=Math.max(0,110-used);
+    const retryAfter=remaining===0 && row?.oldest ? Math.max(1,row.oldest+61-time) : 0;
+    return {used,limit:110,remaining,retryAfter};
+  }
+  async function get(path,timeoutMs=9500) {
     if (!env.ROBOTICVN_API_KEY) fail("supplier_config",503);
     // Shared rolling budget across isolates and users. Keep headroom below 120/min.
     const time=now();
     await sql("DELETE FROM shop_supplier_requests WHERE requested<=?",time-61).run();
     const reserved=await sql("INSERT INTO shop_supplier_requests(requested) SELECT ? WHERE (SELECT COUNT(*) FROM shop_supplier_requests)<110",time).run();
     if (!reserved.meta.changes) fail("supplier_limit",429);
+    const limitMs=Math.max(1000,Math.min(9500,Math.floor(timeoutMs)));
     let response;
     try {
       response=await fetch("https://api.roboticvn.com/api/v2"+path,{
-        method:"GET",redirect:"manual",signal:AbortSignal.timeout(9500),
+        method:"GET",redirect:"manual",signal:AbortSignal.timeout(limitMs),
         headers:{"Accept":"application/json","Accept-Language":"vi-VN","Cache-Control":"no-store","x-api-key":env.ROBOTICVN_API_KEY}
       });
     } catch { fail("supplier_offline",502); }
@@ -29,9 +49,9 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     if (!result?.data || typeof result.data!=="object") fail("supplier_format",502);
     return result;
   }
-  async function detail(id) {
+  async function detail(id,{listItem,timeoutMs=9500}={}) {
     if (!validId(id)) fail("supplier_id");
-    const {data}=await get("/products/"+id);
+    const {data}=await get("/products/"+id,timeoutMs);
     if (data.id!==id || !Array.isArray(data.variants)) fail("supplier_format",502);
     const variants=data.variants.map(v=>{
       if (!validId(v.id) || typeof v.in_stock!=="boolean" ||
@@ -48,8 +68,10 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     await sql(`INSERT INTO shop_stock_cache(supplier_id,amounts,updated) VALUES(?,?,?)
       ON CONFLICT(supplier_id) DO UPDATE SET amounts=excluded.amounts,updated=excluded.updated`,
       id,JSON.stringify(amounts),updated).run();
+    const classification=classifySupplierProduct(data,listItem);
     return {id,title:string(data.title,300),description:string(data.description),in_stock:data.in_stock===true,
-      thumbnail:/^https:\/\//i.test(data.thumbnail || "")?string(data.thumbnail,2048):"",variants,updated};
+      thumbnail:/^https:\/\//i.test(data.thumbnail || "")?string(data.thumbnail,2048):"",
+      category:classification.category,categorySource:classification.source,variants,updated};
   }
   async function supplier(params) {
     if (params.has("id")) return detail(params.get("id"));
@@ -66,7 +88,15 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     if (params.get("q")?.trim()) query.set("search",string(params.get("q"),120));
     const {data,meta}=await get("/products?"+query);
     if (!Array.isArray(data) || !Number.isSafeInteger(meta?.count)) fail("supplier_format",502);
-    return {items:data.filter(p=>validId(p.id)).map(p=>({id:p.id,title:string(p.title,300)})),count:meta.count,offset};
+    return {
+      items:data.filter(p=>validId(p?.id)).map(p=>{
+        const supplierCategory=extractSupplierCategory(p);
+        return supplierCategory
+          ? {id:p.id,title:string(p.title,300),category:supplierCategory}
+          : {id:p.id,title:string(p.title,300)};
+      }),
+      count:meta.count,offset
+    };
   }
   const localKey=(id,months)=>id+"|"+months;
   // Keep the original product/term pair as the permanent stock key. A plan
@@ -82,10 +112,11 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     for(const [id,product] of Object.entries(catalog)) for(const months of product.terms){
       const old=stored.get(localKey(id,months));
       plans.push({revision:0,visible:1,description:"",...old,product_id:id,months,
-        name:product.name,price:book.prices[id][months],groupId:id,planName:months+" tháng"});
+        name:product.name,price:book.prices[id][months],groupId:id,planName:months+" tháng",
+        category:defaultCategoryFor({groupId:id})});
     }
     for(const row of results) if(!Object.hasOwn(catalog,row.product_id))
-      plans.push({...row,groupId:row.product_id,planName:"Tiêu chuẩn"});
+      plans.push({...row,groupId:row.product_id,planName:"Tiêu chuẩn",category:rowCategory(row)});
     return plans;
   }
   async function rows(){
@@ -97,8 +128,8 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     }
     return records;
   }
-  function currentVariant(row) {
-    if(!row?.supplier_id || row.stale || !(row.updated>now()-30)) return null;
+  function currentVariant(row,ttl=cartCacheTtl) {
+    if(!row?.supplier_id || row.stale || !(row.updated>now()-ttl)) return null;
     const raw=JSON.parse(row.amounts||"{}");
     return Object.hasOwn(raw,row.variant_id)?raw[row.variant_id]:null;
   }
@@ -112,12 +143,35 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     const quantity=remote===null && !local?null:local+(remote||0);
     return {quantity,local,remote,available:quantity>0,updated:row.updated};
   }
-  // Refresh on demand, once per distinct provider product, never poll in the background.
-  async function refresh(records,force=false) {
-    const ids=[...new Set(records.filter(r=>r.supplier_id && (force || !r.updated || r.updated<=now()-30)).map(r=>r.supplier_id))];
-    if (!ids.length) return;
-    const checks=await Promise.allSettled(ids.map(detail));
-    const synced=new Map(ids.map((id,i)=>[id,checks[i]]));
+  // Refresh on demand with bounded concurrency and caps so rendering large imported catalogs never bursts upstream.
+  async function refresh(records,force=false,{ttl=cartCacheTtl,maxItems=Infinity,timeBudgetMs=8500}={}) {
+    const cutoff=now()-ttl;
+    const oldest=new Map();
+    for (const r of records) {
+      if (!r.supplier_id) continue;
+      if (!force && r.updated && r.updated>cutoff) continue;
+      const ts=r.updated||0;
+      if (!oldest.has(r.supplier_id) || ts<oldest.get(r.supplier_id)) oldest.set(r.supplier_id,ts);
+    }
+    const allIds=[...oldest.entries()].sort((a,b)=>a[1]-b[1]).map(([id])=>id);
+    if (!allIds.length) return {pending:0,rateLimited:false};
+    const targetIds=allIds.slice(0,maxItems);
+    const synced=new Map();
+    const deadline=Date.now()+timeBudgetMs;
+    let rateLimited=false, cursor=0;
+    while (cursor<targetIds.length && !rateLimited && Date.now()<deadline) {
+      const budget=await budgetStatus();
+      if (budget.remaining<=0) { rateLimited=true; break; }
+      const waveSize=Math.min(refreshConcurrency,budget.remaining,targetIds.length-cursor);
+      const wave=targetIds.slice(cursor,cursor+waveSize);
+      cursor+=waveSize;
+      const timeoutMs=Math.min(9500,Math.max(1500,deadline-Date.now()));
+      const checks=await Promise.allSettled(wave.map(id=>detail(id,{timeoutMs})));
+      for (let i=0;i<wave.length;i++) {
+        synced.set(wave[i],checks[i]);
+        if (checks[i].status==="rejected" && checks[i].reason?.message==="supplier_limit") rateLimited=true;
+      }
+    }
     for (const row of records) {
       const check=synced.get(row.supplier_id);
       if (!check) continue;
@@ -130,6 +184,7 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
         row.amounts=JSON.stringify(v?{[v.id]:cacheVariant(v)}:{});
       }
     }
+    return {pending:Math.max(0,allIds.length-synced.size),rateLimited};
   }
   async function products(force=false,publicOnly=false) {
     const records=await rows();
@@ -144,20 +199,250 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
       records.sort((a,b)=>Number(Object.hasOwn(catalog,b.product_id))-Number(Object.hasOwn(catalog,a.product_id)));
     }
     const shown=records.filter(row=>!publicOnly || row.visible);
-    await refresh(shown,force);
+    const syncInfo=await refresh(shown,force,{
+      ttl:displayCacheTtl,
+      maxItems:force?25:8,
+      timeBudgetMs:force?8500:4000
+    });
     const items=shown.map(row=>{
       const {product_id:productId,months,name,price,planName,groupId}=row;
-      const variant=currentVariant(row);
+      const variant=currentVariant(row,displayCacheTtl);
       const {quantity,local,remote,available,updated}=stockOf(row,counts,variant);
-      const item={productId,months,name,price,planName,groupId,builtin:Object.hasOwn(catalog,productId),
-        description:row.description||"",visible:!!row.visible,quantity,available};
+      const item={productId,months,name,price,planName,groupId,category:rowCategory(row),
+        builtin:Object.hasOwn(catalog,productId),description:row.description||"",visible:!!row.visible,quantity,available};
       if(!publicOnly) Object.assign(item,{revision:row.revision,local,remote,updated,supplierOnly:!!row.supplierOnly,source:row.supplier_id ? {
         productId:row.supplier_id,variantId:row.variant_id,title:row.supplier_title,
         variantTitle:variant?.title||row.variant_title,costVnd:variant?.costVnd??null
       }:null,issue:row.issue});
       return item;
     });
-    return publicOnly?{items}:{items,version:(await readShop?.())?.catalogVersion||0};
+    return publicOnly?{items}:{items,version:(await readShop?.())?.catalogVersion||0,
+      refreshPending:syncInfo.pending,rateLimited:syncInfo.rateLimited};
+  }
+  async function fetchSupplierImportBatch(body={}) {
+    const markup=body.markup===undefined?defaultMarkup:body.markup;
+    if(!Number.isSafeInteger(markup)||markup<0||markup>200) fail("product_invalid");
+    const visible=body.visible===undefined?true:body.visible;
+    if(typeof visible!=="boolean") fail("product_invalid");
+    const rawBatchSize=body.batchSize===undefined?15:body.batchSize;
+    if(!Number.isSafeInteger(rawBatchSize)||rawBatchSize<1||rawBatchSize>25) fail("product_invalid");
+    const batchSize=rawBatchSize;
+    const useIds=Array.isArray(body.ids);
+    let offset=0;
+    if(!useIds){
+      offset=body.offset===undefined?0:body.offset;
+      if(!Number.isSafeInteger(offset)||offset<0||offset>1000000) fail("page");
+    } else if(!body.ids.length || body.ids.length>25 || !body.ids.every(validId)) {
+      fail("supplier_id");
+    }
+    const categoryHints=body.categories && typeof body.categories==="object" && !Array.isArray(body.categories) ? body.categories : null;
+    const deadline=Date.now()+importTimeBudgetMs;
+    const targets=[];
+    let total=0, reachedEnd=false, pagesFetched=0, pausedByTime=false, rateLimited=false, retryAfter=0, fatalError=null;
+
+    if(useIds){
+      const seen=new Set();
+      for(const id of body.ids){
+        if(seen.has(id)) continue;
+        seen.add(id);
+        const hint=typeof categoryHints?.[id]==="string"?normalizeCategory(categoryHints[id]):"";
+        targets.push({id,title:"",listItem:hint?{category:hint}:null,cursorAfter:targets.length+1});
+      }
+      total=targets.length;
+      reachedEnd=true;
+    } else {
+      let pageOffset=offset;
+      const seen=new Set();
+      while(targets.length<batchSize && pagesFetched<20){
+        if(Date.now()>=deadline){ pausedByTime=true; break; }
+        const budget=await budgetStatus();
+        if(budget.remaining<=0){
+          if(!targets.length) fail("supplier_limit",429);
+          rateLimited=true;retryAfter=budget.retryAfter;break;
+        }
+        const timeoutMs=Math.min(6000,Math.max(1500,deadline-Date.now()));
+        const {data,meta}=await get("/products?"+new URLSearchParams({limit:100,offset:pageOffset}),timeoutMs);
+        if(!Array.isArray(data)||!Number.isSafeInteger(meta?.count)) fail("supplier_format",502);
+        total=meta.count;
+        pagesFetched++;
+        if(!data.length){ reachedEnd=true; break; }
+        for(let i=0;i<data.length;i++){
+          const item=data[i];
+          const cursorAfter=pageOffset+i+1;
+          if(!validId(item?.id)||seen.has(item.id)) continue;
+          seen.add(item.id);
+          targets.push({id:item.id,title:string(item.title,300),listItem:item,cursorAfter});
+          if(targets.length>=batchSize) break;
+        }
+        pageOffset+=data.length;
+        if(pageOffset>=total){ reachedEnd=true; break; }
+      }
+    }
+
+    const fetched=[], errors=[], remainingIds=[];
+    let processed=0, nextOffset=useIds?0:(targets.length?offset:pageOffset), cursor=0;
+
+    while(cursor<targets.length && !rateLimited && !fatalError){
+      if(Date.now()>=deadline){ pausedByTime=true; break; }
+      const budget=await budgetStatus();
+      if(budget.remaining<=0){
+        rateLimited=true;
+        retryAfter=Math.max(budget.retryAfter,1);
+        break;
+      }
+      const waveSize=Math.min(refreshConcurrency,budget.remaining,targets.length-cursor);
+      const wave=targets.slice(cursor,cursor+waveSize);
+      cursor+=waveSize;
+      const timeoutMs=Math.min(6000,Math.max(1500,deadline-Date.now()));
+      const checks=await Promise.allSettled(wave.map(t=>detail(t.id,{listItem:t.listItem,timeoutMs})));
+      for(let i=0;i<wave.length;i++){
+        const item=wave[i], res=checks[i];
+        if(res.status==="fulfilled"){
+          fetched.push({detail:res.value,listItem:item.listItem});
+          if(!rateLimited && !fatalError){
+            processed++;
+            nextOffset=item.cursorAfter;
+          }
+          continue;
+        }
+        const code=res.reason?.message||"supplier_offline";
+        if(code==="supplier_limit"){
+          if(!rateLimited){
+            rateLimited=true;
+            const latestBudget=await budgetStatus();
+            retryAfter=latestBudget.remaining===0?Math.max(latestBudget.retryAfter,1):61;
+          }
+          remainingIds.push(item.id);
+        } else if(code==="supplier_access"||code==="supplier_config"){
+          if(!fatalError) fatalError=res.reason;
+          remainingIds.push(item.id);
+        } else {
+          errors.push({productId:item.id,title:item.title||item.id,error:code});
+          if(!rateLimited && !fatalError){
+            processed++;
+            nextOffset=item.cursorAfter;
+          }
+        }
+      }
+    }
+
+    for(let i=cursor;i<targets.length;i++) remainingIds.push(targets[i].id);
+    if(fatalError && !fetched.length && !errors.length) throw fatalError;
+    if(rateLimited && !fetched.length && !errors.length) fail("supplier_limit",429);
+
+    const done=useIds
+      ? remainingIds.length===0 && !rateLimited && !pausedByTime && !fatalError
+      : !rateLimited && !pausedByTime && !fatalError && (targets.length===0 || (remainingIds.length===0 && (reachedEnd || nextOffset>=total)));
+
+    return {
+      options:{markup,visible},
+      fetched,errors,processed,total,
+      nextOffset:useIds?null:nextOffset,
+      remainingIds,done,rateLimited,pausedByTime,retryAfter,fatalError
+    };
+  }
+  function mergeSupplierImport(records,fetched,{markup=defaultMarkup,visible=true}={}) {
+    const existingLinks=new Set();
+    const groupBySupplier=new Map();
+    const groupSuppliers=new Map();
+    const groupMeta=new Map();
+    const groupPlanNames=new Map();
+    for(const row of records){
+      if(row.supplier_id && row.variant_id) existingLinks.add(row.supplier_id+"|"+row.variant_id);
+      if(!groupMeta.has(row.groupId)){
+        groupMeta.set(row.groupId,{name:row.name,description:row.description||"",category:rowCategory(row)});
+      }
+      let names=groupPlanNames.get(row.groupId);
+      if(!names){ names=new Set(); groupPlanNames.set(row.groupId,names); }
+      names.add((row.planName||"").toLocaleLowerCase("vi"));
+      if(!Object.hasOwn(catalog,row.product_id) && !Object.hasOwn(catalog,row.groupId)){
+        if(row.supplierGroupId && !groupBySupplier.has(row.supplierGroupId)) groupBySupplier.set(row.supplierGroupId,row.groupId);
+        if(row.supplier_id){
+          let set=groupSuppliers.get(row.groupId);
+          if(!set){ set=new Set(); groupSuppliers.set(row.groupId,set); }
+          set.add(row.supplier_id);
+        }
+      }
+    }
+    for(const [groupId,supplierSet] of groupSuppliers){
+      if(supplierSet.size===1){
+        const [onlySupplier]=supplierSet;
+        if(!groupBySupplier.has(onlySupplier)) groupBySupplier.set(onlySupplier,groupId);
+      }
+    }
+    function uniquePlanName(groupId,baseName){
+      let used=groupPlanNames.get(groupId);
+      if(!used){ used=new Set(); groupPlanNames.set(groupId,used); }
+      const clean=trimText(baseName,80) || "Tiêu chuẩn";
+      if(!used.has(clean.toLocaleLowerCase("vi"))){
+        used.add(clean.toLocaleLowerCase("vi"));
+        return clean;
+      }
+      for(let n=2;n<1000;n++){
+        const suffix=" ("+n+")";
+        const candidate=trimText(clean,80-suffix.length)+suffix;
+        if(!used.has(candidate.toLocaleLowerCase("vi"))){
+          used.add(candidate.toLocaleLowerCase("vi"));
+          return candidate;
+        }
+      }
+      return trimText(clean,72)+" "+crypto.randomUUID().slice(0,7);
+    }
+
+    let createdProducts=0, createdPlans=0, skippedExisting=0, skippedMissingPrice=0, skippedEmpty=0;
+    const missingPrices=[];
+    const categoryCounts={};
+    const categorySources={supplier:0,inferred:0,fallback:0};
+
+    for(const {detail:product} of fetched){
+      const sourceKind=product.categorySource||"fallback";
+      categorySources[sourceKind]=(categorySources[sourceKind]||0)+1;
+      const productName=trimText(product.title,120) || ("Sản phẩm "+product.id);
+      if(!product.variants.length){
+        skippedEmpty++;
+        continue;
+      }
+      let groupId=groupBySupplier.get(product.id)||null;
+      const productDescription=trimText(product.description,600);
+      const productCategory=normalizeCategory(product.category) || defaultCategory;
+      let touchedProduct=false;
+      for(const v of product.variants){
+        const linkKey=product.id+"|"+v.id;
+        if(existingLinks.has(linkKey)){
+          skippedExisting++;
+          continue;
+        }
+        const proposal=suggestPlan(v,productName,markup);
+        if(!proposal.price){
+          skippedMissingPrice++;
+          missingPrices.push({productId:product.id,title:productName,variantId:v.id,variantTitle:v.title||v.id});
+          continue;
+        }
+        const productId="account-"+crypto.randomUUID();
+        if(!groupId){
+          groupId=productId;
+          groupBySupplier.set(product.id,groupId);
+          groupMeta.set(groupId,{name:productName,description:productDescription,category:productCategory});
+          createdProducts++;
+        }
+        const meta=groupMeta.get(groupId);
+        const planName=uniquePlanName(groupId,proposal.name || v.title || productName);
+        records.push({
+          product_id:productId,months:1,groupId,name:meta.name,description:meta.description,
+          category:meta.category,planName,price:proposal.price,visible:Number(visible),revision:1,
+          supplier_id:product.id,variant_id:v.id,supplier_title:product.title,variant_title:v.title,
+          supplierOnly:true,supplierGroupId:product.id
+        });
+        existingLinks.add(linkKey);
+        createdPlans++;
+        touchedProduct=true;
+      }
+      if(touchedProduct || groupId){
+        const activeCategory=groupId ? groupMeta.get(groupId).category : productCategory;
+        categoryCounts[activeCategory]=(categoryCounts[activeCategory]||0)+1;
+      }
+    }
+    return {records,createdProducts,createdPlans,skippedExisting,skippedMissingPrice,skippedEmpty,missingPrices,categoryCounts,categorySources};
   }
   async function editPlans(body){
     const records=await listingRows();
@@ -165,13 +450,19 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
       if(typeof v!=="string" || v.trim().length>limit || (required&&!v.trim())) fail("product_invalid");
       return v.trim();
     };
+    const categoryField=(v,fallback)=>{
+      if(v===undefined) return fallback;
+      if(typeof v!=="string" || v.trim().length>60) fail("product_invalid");
+      return normalizeCategory(v) || defaultCategory;
+    };
     const same=(a,b)=>a.toLocaleLowerCase("vi")===b.toLocaleLowerCase("vi");
     if(body.action==="rename"){
       const group=records.filter(r=>r.groupId===body.groupId);
       if(!group.length) fail("invalid_plan");
       const name=field(body.name,120),description=field(body.description??group[0].description,600,false);
+      const category=categoryField(body.category,rowCategory(group[0]));
       const previous=group[0].name;
-      for(const row of group) Object.assign(row,{name,description,revision:row.revision+1});
+      for(const row of group) Object.assign(row,{name,description,category,revision:row.revision+1});
       return {records,target:name,note:"Sửa sản phẩm "+previous,groupId:body.groupId};
     }
     if(body.action && body.action!=="plan") fail("invalid_action");
@@ -187,11 +478,13 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     if(old&&Object.hasOwn(catalog,productId)&&groupId!==old.groupId) fail("invalid_plan");
     const name=parent?.name??field(body.name,120);
     const description=parent?.description??field(body.description??"",600,false);
+    const category=parent?rowCategory(parent):categoryField(body.category,old?rowCategory(old):defaultCategoryFor({groupId,product_id:productId}));
     const planName=field(body.planName??old?.planName??"Tiêu chuẩn",80);
     if(records.some(r=>r!==old&&r.groupId===groupId&&same(r.planName,planName))) fail("plan_duplicate",409);
     const price=body.price??old?.price,visible=body.visible??!!old?.visible;
     if(!Number.isSafeInteger(price)||price<1||price>9999999999||typeof visible!=="boolean") fail("product_invalid");
-    const row={product_id:productId,months,groupId,name,description,planName,price,visible:Number(visible),revision:(old?.revision||0)+1};
+    const row={product_id:productId,months,groupId,name,description,category,planName,price,visible:Number(visible),
+      revision:(old?.revision||0)+1,...(old?.supplierGroupId&&{supplierGroupId:old.supplierGroupId})};
     const link=body.source===undefined && old?.supplier_id?{productId:old.supplier_id,variantId:old.variant_id}:body.source;
     if(link!=null){
       if(!validId(link.productId)||!validId(link.variantId)) fail("invalid_source");
@@ -252,7 +545,7 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     const records=await rows();
     const counts=await localStock?.();
     const relevant=records.filter(row=>entries.some(e=>e.product_id===row.product_id && e.months===row.months));
-    await refresh(relevant,force);
+    await refresh(relevant,force,{ttl:cartCacheTtl,maxItems:25,timeBudgetMs:8500});
     const byKey=new Map(relevant.map(row=>[localKey(row.product_id,row.months),row]));
     const used=new Map(), quantities=new Map();
     const sourceKey=row=>localKey(row.supplier_id,row.variant_id);
@@ -282,5 +575,5 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     }
     return {resolve,version:records.reduce((total,r)=>total+r.revision,0)};
   }
-  return {products,editPlans,listingRows,publicCatalog:()=>products(false,true),supplier,save,cartState};
+  return {products,editPlans,fetchSupplierImportBatch,mergeSupplierImport,listingRows,publicCatalog:()=>products(false,true),supplier,save,cartState};
 }

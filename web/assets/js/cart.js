@@ -1,4 +1,5 @@
 import {catalog, maxQuantity} from "./catalog.js";
+import {defaultCategory, knownCategories} from "./catalog-categories.js";
 import {node} from "./orders.js";
 
 const format = new Intl.NumberFormat("vi-VN");
@@ -213,28 +214,79 @@ export function setupCart(api) {
     button.addEventListener("click",()=>load());
   const pickers=document.querySelectorAll(".plan-picker");
   const monthly=document.querySelectorAll("[data-catalog-price]");
+  let accountCategoryFilter="", accountSearchQuery="";
   function showAccounts(items) {
     const area=document.getElementById("account-products");
     if (!area) return;
     const grid=area.querySelector(".account-products-grid");
     const selected=new Map([...grid.querySelectorAll(".plan-picker")].map(el=>[el.dataset.product,el.querySelector("input:checked")?.value]));
-    const groups=new Map();
+    const allGroups=new Map();
+    const categorySet=new Set();
     for(const item of items){
-      if(!groups.has(item.groupId))groups.set(item.groupId,[]);
-      groups.get(item.groupId).push(item);
+      const cat=item.category||defaultCategory;
+      categorySet.add(cat);
+      if(!allGroups.has(item.groupId))allGroups.set(item.groupId,[]);
+      allGroups.get(item.groupId).push(item);
     }
-    area.hidden=groups.size===0;
-    grid.replaceChildren();
-    for(const [id,plans] of groups){
-      const item=plans[0],row=node("article",undefined,"account-product");
-      const img=node("img");
-      img.src="assets/images/icon/account-product.svg";img.width=img.height=48;img.alt="";
-      const picker=node("div",undefined,"plan-picker");
-      picker.dataset.product=id;
-      row.append(img,node("h3",item.name),node("p",item.description),picker);
-      grid.append(row);
-      setupPicker(picker,cartIcon,load,plans,selected.get(id));
+    area.hidden=allGroups.size===0;
+    const rank=name=>name===defaultCategory?2:knownCategories.includes(name)?0:1;
+    const categories=[...categorySet].sort((a,b)=>{
+      const diff=rank(a)-rank(b);
+      if(diff)return diff;
+      if(rank(a)===0)return knownCategories.indexOf(a)-knownCategories.indexOf(b);
+      return a.localeCompare(b,"vi");
+    });
+    if(accountCategoryFilter && !categorySet.has(accountCategoryFilter)) accountCategoryFilter="";
+    let tools=area.querySelector(".account-filter-tools");
+    if(categories.length>1 || allGroups.size>=4){
+      if(!tools){
+        tools=node("div",undefined,"account-filter-tools");
+        const search=document.createElement("input");
+        search.type="search";search.className="account-filter-search";
+        search.placeholder="Tìm tài khoản hoặc phân loại";
+        search.setAttribute("aria-label","Tìm tài khoản hoặc phân loại");
+        search.maxLength=120;
+        const select=document.createElement("select");
+        select.className="account-filter-select";
+        select.setAttribute("aria-label","Lọc theo phân loại");
+        search.oninput=()=>{accountSearchQuery=search.value;renderAccountCards();};
+        select.onchange=()=>{accountCategoryFilter=select.value;renderAccountCards();};
+        tools.append(search,select);
+        grid.before(tools);
+      }
+      const [search,select]=tools.children;
+      if(search.value!==accountSearchQuery) search.value=accountSearchQuery;
+      select.replaceChildren(new Option("Tất cả phân loại",""));
+      for(const cat of categories) select.add(new Option(cat,cat));
+      select.value=accountCategoryFilter;
+    }else if(tools){
+      tools.remove();
+      accountCategoryFilter="";
+      accountSearchQuery="";
     }
+    function renderAccountCards(){
+      const q=accountSearchQuery.trim().toLocaleLowerCase("vi");
+      const frag=document.createDocumentFragment();
+      let shown=0;
+      for(const [id,plans] of allGroups){
+        const item=plans[0];
+        const cat=item.category||defaultCategory;
+        if(accountCategoryFilter && cat!==accountCategoryFilter) continue;
+        if(q && ![item.name,item.description,cat,...plans.map(p=>p.planName)].join(" ").toLocaleLowerCase("vi").includes(q)) continue;
+        const row=node("article",undefined,"account-product");
+        const img=node("img");
+        img.src="assets/images/icon/account-product.svg";img.width=img.height=48;img.alt="";
+        const picker=node("div",undefined,"plan-picker");
+        picker.dataset.product=id;
+        row.append(img,node("span",cat,"account-category"),node("h3",item.name),node("p",item.description),picker);
+        frag.append(row);
+        setupPicker(picker,cartIcon,load,plans,selected.get(id));
+        shown++;
+      }
+      if(!shown && allGroups.size) frag.append(node("p","Không tìm thấy sản phẩm phù hợp với bộ lọc.","account-empty"));
+      grid.replaceChildren(frag);
+    }
+    renderAccountCards();
   }
   let renderRequest=0;
   async function showPrices(){

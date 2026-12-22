@@ -29,11 +29,15 @@ const bcrypt = (await readFile("worker/vendor/bcryptjs-3.0.3.js","utf8"))
   .replace('import nodeCrypto from "crypto";','const nodeCrypto = {};')
   .replace(/^export function /gm, 'function ')
   .replace('export default {', 'return {');
-const inventorySource=(await readFile("worker/inventory.js","utf8")).replace("export function inventory", "function inventory");
+const planSuggestionsSource=(await readFile("web/assets/js/plan-suggestions.js","utf8")).replace(/^export /gm,"");
+const catalogCategoriesSource=(await readFile("web/assets/js/catalog-categories.js","utf8")).replace(/^export /gm,"");
+const inventorySource=(await readFile("worker/inventory.js","utf8"))
+  .replace(/^import .*from "\.\.\/web\/assets\/js\/(?:plan-suggestions|catalog-categories)\.js";\r?\n/gm,"")
+  .replace("export function inventory", "function inventory");
 const operationsSource=(await readFile("worker/operations.js","utf8")).replace("export function operations", "function operations");
 const bundled = source
   .replace('import { operations } from "./operations.js";',()=>operationsSource)
-  .replace('import { inventory } from "./inventory.js";',()=>inventorySource)
+  .replace('import { inventory } from "./inventory.js";',()=>planSuggestionsSource+"\n"+catalogCategoriesSource+"\n"+inventorySource)
   .replace('import { catalog, maxQuantity } from "../web/assets/js/catalog.js";',
     () => `const catalog = ${JSON.stringify(catalog)}, maxQuantity = ${maxQuantity};`)
   .replace('import bcrypt from "./vendor/bcryptjs-3.0.3.js";', () => "const bcrypt = (() => {\n"+bcrypt+"\n})();")
