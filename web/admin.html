@@ -49,10 +49,10 @@
   <main class="container-xl" id="products-panel" hidden>
     <div class="page-header d-flex align-items-center justify-content-between flex-wrap gap-3">
       <div><h1 class="page-title">Sản phẩm</h1>
-        <p class="text-secondary mt-2 mb-0">Mỗi gói có giá riêng. Tồn bán được gồm hàng nhà cung cấp và tài khoản Live nhập tay.</p>
+        <p class="text-secondary mt-2 mb-0">So sánh giá bán với giá nhập và kiểm tra tồn kho của từng gói.</p>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <button class="btn" id="sync-stock">Cập nhật kho</button>
+        <button class="btn" id="sync-stock">Cập nhật giá NCC và kho</button>
         <button class="btn btn-dark" id="new-product">＋ Thêm sản phẩm</button>
       </div>
     </div>
@@ -110,6 +110,17 @@
         <textarea class="form-control" id="account-description" rows="2" maxlength="600" placeholder="Quyền lợi chung của các gói"></textarea>
       </div>
       <div id="plan-fields">
+        <div class="plan-fields-grid source-fields">
+          <div>
+            <label class="form-label" for="supplier-product">Nguồn RoboticVN (tùy chọn)</label>
+            <select id="supplier-product" class="form-select"></select>
+          </div>
+          <div id="variant-group" hidden>
+            <label class="form-label" for="supplier-variant">Gói của nhà cung cấp</label>
+            <select id="supplier-variant" class="form-select"></select>
+          </div>
+        </div>
+        <div id="link-summary" class="mt-2 text-secondary" role="status"></div>
         <div class="plan-fields-grid">
           <div>
             <label class="form-label" for="plan-name">Tên gói</label>
@@ -120,13 +131,29 @@
             <div class="input-group"><input id="account-price" type="text" inputmode="numeric" class="form-control" placeholder="Nhập giá" maxlength="13" required><span class="input-group-text">₫</span></div>
           </div>
         </div>
-        <label class="form-label" for="supplier-product">Nguồn RoboticVN (tùy chọn)</label>
-        <select id="supplier-product" class="form-select"></select>
-        <div id="variant-group" hidden>
-          <label class="form-label" for="supplier-variant">Biến thể lấy tồn kho</label>
-          <select id="supplier-variant" class="form-select"></select>
-        </div>
-        <div id="link-summary" class="mt-2 text-secondary" role="status"></div>
+        <section id="plan-suggestion" aria-label="Gợi ý từ nhà cung cấp" hidden>
+          <div class="proposal-line" id="name-proposal">
+            <div><span id="proposal-name-label">Tên gợi ý từ NCC</span><strong id="suggested-name"></strong></div>
+            <button type="button" id="apply-plan-name" class="btn">Dùng tên</button>
+          </div>
+          <div class="proposal-line" id="price-proposal">
+            <div class="proposal-prices">
+              <div><span>Giá nhập NCC</span><strong id="cost-price"></strong></div>
+              <div>
+                <label for="proposal-rate">Gợi ý
+                  <select id="proposal-rate" class="form-select" aria-label="Mức cộng vào giá NCC">
+                    <option value="10">+10%</option>
+                    <option value="15">+15%</option>
+                    <option value="20">+20%</option>
+                  </select>
+                </label>
+                <strong id="suggested-price"></strong>
+              </div>
+            </div>
+            <button type="button" id="apply-plan-price" class="btn">Dùng giá</button>
+          </div>
+          <div id="price-comparison" role="status" aria-atomic="true"></div>
+        </section>
         <label class="form-check mt-3"><input type="checkbox" class="form-check-input" id="account-visible"><span class="form-check-label">Hiển thị gói trong cửa hàng</span></label>
       </div>
       <p id="product-error" class="text-danger mt-3" role="alert"></p>

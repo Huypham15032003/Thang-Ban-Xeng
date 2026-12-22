@@ -1,5 +1,6 @@
 import {api,node,money} from "./orders.js";
 import {openImport} from "./operations.js";
+import {comparePrice,defaultMarkup,readPrice,suggestPlan} from "./plan-suggestions.js";
 
 const get=id=>document.getElementById(id);
 const editor=get("product-editor"),form=get("product-form"),target=get("target-product");
@@ -30,6 +31,15 @@ const stock=p=>p.quantity==null?"Chưa rõ tồn kho":p.quantity===0?"Hết hàn
 const stockTag=p=>node("span",stock(p),"order-state "+(p.available?"state-completed":"state-pending"));
 const variantStock=v=>({quantity:v.available_quantity,available:v.in_stock && v.available_quantity>0});
 const option=(select,value,label)=>select.add(new Option(label,value));
+const inputPrice=new Intl.NumberFormat("vi-VN");
+const percent=new Intl.NumberFormat("vi-VN",{maximumFractionDigits:2,signDisplay:"exceptZero"});
+const signedMoney=n=>(n>0?"+":"")+money(n);
+function difference({delta,percent:value}){
+  if(!delta)return "Bằng giá nhập";
+  const magnitude=Math.abs(value)<0.005?"dưới 0,01":percent.format(value);
+  return signedMoney(delta)+" ("+magnitude+"%)";
+}
+const differenceTone=diff=>diff.delta<0?"below-cost":diff.delta>0?"above-cost":"";
 let products=[],catalog=[],total=0,selected=null,editing=null,chosen=null,loadingCatalog,detailRequest=0,editorRequest=0,productRequest=0;
 let success="";
 function notice(text) {
@@ -58,10 +68,16 @@ function planTable(plans){
     const title=node("div",undefined,"plan-title");
     title.append(node("strong",plan.planName));
     if(!plan.visible)title.append(node("small","Đang ẩn","plan-paused"));
+    const sale=node("div",undefined,"plan-sale");
+    sale.append(node("strong",money(plan.price)));
     const supplier=node("div");
     if(plan.source){
       supplier.append(node("b",plan.remote??"Chưa rõ"),node("small",plan.source.title+" · "+plan.source.variantTitle));
       if(plan.issue) supplier.append(node("small",issues[plan.issue]||"Chưa đồng bộ","text-danger"));
+      const diff=comparePrice(plan.price,{cost:plan.source.costVnd});
+      if(diff){
+        sale.append(node("small","NCC "+money(plan.source.costVnd)),node("small",difference(diff),differenceTone(diff)));
+      }else sale.append(node("small","Chưa có giá NCC"));
     }else supplier.append(node("span","Chưa gắn","text-secondary"));
     const available=node("div",undefined,"plan-stock");
     const label=plan.quantity===null?"Chưa rõ":plan.quantity===0?"Hết hàng":String(plan.quantity);
@@ -71,7 +87,7 @@ function planTable(plans){
     const importButton=action("Nhập tay",()=>openImport(identifier(plan)),"btn-sm");
     const edit=action("Sửa gói",()=>openEditor({plan}),"btn-sm");
     buttons.append(importButton,edit);
-    tr.append(cell(columns[0],title),cell(columns[1],money(plan.price)),cell(columns[2],supplier),
+    tr.append(cell(columns[0],title),cell(columns[1],sale),cell(columns[2],supplier),
       cell(columns[3],String(plan.local||0)),cell(columns[4],available),cell(columns[5],buttons));
   }
   return table;
@@ -114,13 +130,13 @@ async function readProducts(refresh=false){
 export async function loadProducts(refresh=false) {
   const own=++productRequest;
   get("sync-stock").disabled=true;
-  notice("Đang tải sản phẩm và tồn kho…");
+  notice("Đang tải sản phẩm, giá NCC và tồn kho…");
   try {
     const rows=await readProducts(refresh);
     if (own!==productRequest) return;
     products=rows.items;version=rows.version;
     showProducts();
-    notice(success || (refresh?"Đã kiểm tra tồn kho.":""));
+    notice(success || (refresh?"Đã kiểm tra giá NCC và tồn kho. Giá bán vẫn giữ nguyên.":""));
     success="";
   } catch (err) { notice(errorText(err)); }
   finally { if (own===productRequest) get("sync-stock").disabled=false; }
@@ -223,7 +239,10 @@ async function inspectProduct(product) {
       for (const [label,value] of [["Mã biến thể",v.id],["Mô tả",v.description],["Hướng dẫn",v.delivery_instructions],["Ghi chú đại lý",v.reseller_notes]]) {
         if (value) notes.append(node("strong",label,"d-block mt-2"),node("div",value,"provider-text"));
       }
-      row.append(pair,node("p","Giá nhập · "+prices(v.prices),"fw-bold mb-1"),
+      const suggested=suggestPlan(v).price;
+      row.append(pair,node("p","Giá nhập · "+prices(v.prices),"fw-bold mb-1"));
+      if(suggested)row.append(node("p","Gợi ý bán (+"+defaultMarkup+"%) · "+money(suggested),"above-cost mb-2"));
+      row.append(
         node("p",v.manual_upgrade?"Nâng cấp thủ công trên tài khoản của khách":"Không yêu cầu nâng cấp thủ công","text-secondary"),notes,map);
       panel.append(row);
     }
@@ -232,17 +251,77 @@ async function inspectProduct(product) {
 
 const parentChoice=get("parent-product"), planName=get("plan-name"),price=get("account-price");
 const productName=get("account-name"),description=get("account-description"),issue=get("product-error");
+const suggestion=get("plan-suggestion"),rate=get("proposal-rate");
+const useName=get("apply-plan-name"),usePrice=get("apply-plan-price");
 let rename=null,lockedSource=null,editVersion=0;
+let proposal=null,autoName=false,autoPrice=false;
+
+function renderComparison(){
+  if(!proposal)return;
+  const sale=readPrice(price.value);
+  const {name,cost,price:recommended}=proposal;
+  useName.disabled=planName.value.trim()===name;
+  useName.textContent=useName.disabled?"Đã dùng":"Dùng tên";
+  usePrice.disabled=!recommended || sale===recommended;
+  usePrice.textContent=usePrice.disabled?"Đã dùng":"Dùng giá";
+  const panel=get("price-comparison");
+  if(!cost || !recommended){
+    panel.textContent=cost?"Giá gợi ý vượt giới hạn của cửa hàng. Hãy nhập giá bán thủ công.":"NCC chưa có giá VND hợp lệ. Hãy nhập giá bán thủ công.";
+    return;
+  }
+  const diff=comparePrice(sale,proposal);
+  if(!diff){
+    panel.textContent="Nhập giá bán bằng đồng Việt Nam để so sánh.";
+    return;
+  }
+  const result=node("strong",difference(diff),differenceTone(diff));
+  const summary=node("div",undefined,"price-difference");
+  summary.append(node("span",diff.delta<0?"Dưới giá nhập NCC":"So với giá NCC"),result);
+  const gap=diff.vsSuggestion;
+  const note=gap?(gap<0?"Thấp hơn":"Cao hơn")+" gợi ý "+money(Math.abs(gap)):"Bằng giá gợi ý";
+  panel.replaceChildren(summary,node("span",note,"price-vs-suggestion"));
+}
+
+// Follow new selections for untouched fields only. Editing a saved plan never reprices it.
+function updateProposal(picked){
+  proposal=picked?suggestPlan(picked,chosen.title,Number(rate.value)):null;
+  suggestion.hidden=!proposal;
+  if(autoName)planName.value=proposal?.name||"";
+  if(autoPrice)price.value=proposal?.price?inputPrice.format(proposal.price):"";
+  if(!proposal)return;
+  get("name-proposal").hidden=!proposal.name;
+  get("proposal-name-label").textContent=proposal.shortened?"Tên NCC đã rút gọn":"Tên gợi ý từ NCC";
+  get("suggested-name").textContent=proposal.name;
+  get("price-proposal").hidden=!proposal.cost;
+  get("cost-price").textContent=proposal.cost?money(proposal.cost):"";
+  get("suggested-price").textContent=proposal.price?money(proposal.price):"—";
+  usePrice.hidden=!proposal.price;
+  renderComparison();
+}
+planName.oninput=()=>{autoName=false;renderComparison();};
+price.oninput=()=>{autoPrice=false;renderComparison();};
+useName.onclick=()=>{
+  planName.value=proposal.name;
+  renderComparison();
+};
+usePrice.onclick=()=>{
+  price.value=inputPrice.format(proposal.price);
+  renderComparison();
+};
+rate.onchange=()=>updateProposal(chosen?.variants.find(v=>v.id===variant.value));
 function summarize(){
   const picked=chosen?.variants.find(v=>v.id===variant.value);
+  updateProposal(picked);
   const manual=editing?.local||0;
   get("variant-group").hidden=!source.value;
   variant.required=!!source.value;
-  let summary="Kho nhập tay còn "+manual+" tài khoản Live.";
+  let summary="Kho nhập tay còn "+manual+" tài khoản.";
   if(!source.value) summary+=" Chọn Nhập tay sau khi lưu để thêm tài khoản.";
-  else if(picked) summary+=" RoboticVN còn "+(picked.in_stock?picked.available_quantity:0)+". Tổng "+(manual+(picked.in_stock?picked.available_quantity:0))+" tài khoản.";
-  else if(variant.value)summary+=" Giữ nguồn đã liên kết.";
-  else summary+=" Hãy chọn biến thể để cộng thêm hàng từ RoboticVN.";
+  else if(picked){
+    const remote=picked.in_stock?picked.available_quantity:0;
+    summary=manual+" nhập tay + "+remote+" từ NCC = "+(manual+remote)+" tài khoản.";
+  }else if(variant.value)summary+=" Giữ nguồn đã liên kết.";
+  else summary+=" Chọn gói của NCC để xem gợi ý tên và giá bán.";
   get("link-summary").textContent=summary;
 }
 function fillSources(existing){
@@ -255,9 +334,9 @@ function fillSources(existing){
 }
 function variants(data,selectedId){
   chosen=data;variant.replaceChildren();
-  option(variant,"","Chọn biến thể");
-  for(const v of data.variants) option(variant,v.id,v.title+" · "+stock(variantStock(v)));
-  variant.value=selectedId||"";
+  option(variant,"","Chọn gói NCC");
+  for(const v of data.variants) option(variant,v.id,(v.title||data.title)+" · "+(v.costVnd?money(v.costVnd)+" · ":"")+stock(variantStock(v)));
+  variant.value=data.variants.some(v=>v.id===selectedId)?selectedId:"";
   summarize();
 }
 async function loadVariants(){
@@ -266,7 +345,7 @@ async function loadVariants(){
   chosen=null;variant.replaceChildren();issue.textContent="";
   summarize();
   if(!id)return;
-  get("link-summary").textContent="Đang tải các biến thể…";
+  get("link-summary").textContent="Đang tải các gói và giá nhập…";
   const keep=editing?.source?.productId===id?editing.source:null;
   try{
     const data=await detailsOf(id);
@@ -288,8 +367,9 @@ function selectProduct(plan,parent){
   parentChoice.value=plan?.groupId||parent?.groupId||"";
   productName.value=rename?.name||lockedSource?.data.title.slice(0,120)||"";
   description.value=rename?.description||"";
-  planName.value=plan?.planName||lockedSource?.v.title.slice(0,80)||"";
-  price.value=plan?.price||"";
+  autoName=autoPrice=!plan&&!rename;
+  planName.value=plan?.planName||"";
+  price.value=plan?.price?inputPrice.format(plan.price):"";
   visible.checked=plan?.visible??true;
   issue.textContent="";
   if(lockedSource){
@@ -356,14 +436,14 @@ form.onsubmit=async event=>{
   if(rename){
     body.action="rename";body.groupId=rename.groupId;
   }else{
-    const raw=price.value.trim();
-    if(!/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(raw)||!Number(raw.replaceAll(".",""))){
-      issue.textContent="Nhập giá bán nguyên dương bằng đồng Việt Nam.";return;
+    const amount=readPrice(price.value);
+    if(!amount){
+      issue.textContent="Nhập giá bán từ 1 đến 9.999.999.999 ₫, không có phần thập phân.";return;
     }
     if(source.value&&!variant.value){issue.textContent="Chọn biến thể kho.";return;}
     Object.assign(body,{action:"plan",groupId:parentChoice.value||undefined,
       productId:editing?.productId,months:editing?.months,revision:editing?.revision||0,
-      planName:planName.value.trim(),price:Number(raw.replaceAll(".","")),visible:visible.checked,
+      planName:planName.value.trim(),price:amount,visible:visible.checked,
       source:source.value?{productId:source.value,variantId:variant.value}:null});
   }
   issue.textContent="";

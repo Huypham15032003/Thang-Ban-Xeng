@@ -451,7 +451,7 @@ test("Owner identity alone, matching local email and unrelated Google sessions d
 });
 
 function roboticStub(t) {
-  const stub={count:4,offline:false,calls:[]};
+  const stub={count:4,offline:false,calls:[],prices:{vnd:123456}};
   t.mock.method(globalThis,"fetch",async (url,options)=>{
     assert.equal(options.method,"GET");
     assert.equal(options.redirect,"manual");
@@ -466,7 +466,7 @@ function roboticStub(t) {
     if (path==="/api/v2/products") return Response.json({data:[{id:"p1",title:"Provider title",token:"private-data"}],meta:{count:1}});
     assert.equal(path,"/api/v2/products/p1");
     return Response.json({data:{id:"p1",title:"Provider title",variants:[
-      {id:"v1",title:"Standard",prices:{vnd:123456},reseller_notes:"private note",in_stock:stub.count>0,available_quantity:stub.count},
+      {id:"v1",title:"Standard",prices:stub.prices,reseller_notes:"private note",in_stock:stub.count>0,available_quantity:stub.count},
       {id:"v2",title:"Plus",prices:{vnd:321000},manual_upgrade:true,in_stock:true,available_quantity:19}
     ]}});
   });
@@ -831,6 +831,42 @@ test("A fixed voucher can be updated, disabled, removed and never makes a quote 
   assert.equal((await quote()).data.error,"voucher_invalid");
   assert.equal((await save("settings",{action:"deleteVoucher",id:voucher.id,reason:"Dừng mã"})).status,200);
   assert.equal((await get("/admin/settings")).vouchers.length,0);
+});
+
+test("Only admins see variant costs. Refresh and outages do not alter the saved plan or price",async t=>{
+  const {api,get,owner,buyer,id}=await operationFixture(t);
+  const provider=roboticStub(t);
+  const save=body=>api("/admin/products",body,owner);
+  const plan={productId:"creative-cloud",months:1,planName:"Tên riêng",price:159000,revision:0,source:{productId:"p1",variantId:"v1"}};
+  const first=(await save(plan)).data;
+  assert.ok(first.version);
+  await save({...plan,months:3,planName:"Nhóm",version:first.version,source:{...plan.source,variantId:"v2"}});
+  assert.equal((await api("/admin/products",undefined,buyer)).status,403);
+  assert.equal((await api("/admin/supplier?id=p1",undefined,buyer)).status,403);
+  const count=provider.calls.length;
+  const stored=await get("/admin/products");
+  assert.deepEqual(stored.items.slice(0,2).map(p=>p.source.costVnd),[123456,321000]);
+  assert.equal(provider.calls.length,count);
+  const cart=(await api("/cart",{action:"add",scope:id,productId:plan.productId,months:1},buyer)).data;
+  assert.equal(cart.subtotal,159000);
+  for(const data of [cart,await get("/catalog",buyer),await get("/prices",buyer)]){
+    assert.doesNotMatch(JSON.stringify(data),/costVnd|123456|321000|Provider title|Standard|private note/);
+  }
+  const refreshed=async()=>(await get("/admin/products?refresh=1")).items.find(p=>p.months===1);
+  provider.prices={VND:151111,usd:7};
+  const current=await refreshed();
+  assert.deepEqual([current.source.costVnd,current.price,current.planName,current.revision],[151111,159000,"Tên riêng",first.revision]);
+  assert.equal((await get("/admin/supplier?id=p1")).variants[0].costVnd,151111);
+  for(const invalid of [{usd:12},{vnd:0},{vnd:-5},{}]){
+    provider.prices=invalid;
+    assert.equal((await refreshed()).source.costVnd,null);
+  }
+  provider.prices={vnd:140000};
+  assert.equal((await refreshed()).source.costVnd,140000);
+  provider.offline=true;
+  const offline=await refreshed();
+  assert.equal(offline.source.costVnd,null);
+  assert.equal(offline.price,159000);
 });
 
 test("Parent products, per-plan prices and regrouping keep SKUs fixed, old quotes expire and orders keep their labels",async t=>{

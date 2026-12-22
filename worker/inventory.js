@@ -4,6 +4,8 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
   const string=(value,max=5000)=>typeof value==="string"?value.trim().slice(0,max):"";
   const currencies=data=>Object.fromEntries(Object.entries(data || {}).filter(([currency,amount])=>
     /^[a-z]{3,8}$/i.test(currency) && typeof amount==="number" && Number.isFinite(amount)));
+  // Cost shares the stock snapshot and its expiry. Never put it in the public catalog or cart.
+  const cacheVariant=v=>({quantity:v.available_quantity,available:v.in_stock,costVnd:v.costVnd,title:v.title});
   async function get(path) {
     if (!env.ROBOTICVN_API_KEY) fail("supplier_config",503);
     // Shared rolling budget across isolates and users. Keep headroom below 120/min.
@@ -34,12 +36,14 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     const variants=data.variants.map(v=>{
       if (!validId(v.id) || typeof v.in_stock!=="boolean" ||
           !Number.isSafeInteger(v.available_quantity) || v.available_quantity<0) fail("supplier_format",502);
+      const prices=currencies(v.prices);
+      const cost=Object.entries(prices).find(([code])=>code.toLowerCase()==="vnd")?.[1];
       return {id:v.id,title:string(v.title,300),description:string(v.description),
         delivery_instructions:string(v.delivery_instructions),reseller_notes:string(v.reseller_notes),
-        manual_upgrade:v.manual_upgrade===true,prices:currencies(v.prices),
+        manual_upgrade:v.manual_upgrade===true,prices,costVnd:Number.isSafeInteger(cost)&&cost>0?cost:null,
         in_stock:v.in_stock,available_quantity:v.available_quantity};
     });
-    const amounts=Object.fromEntries(variants.map(v=>[v.id,{quantity:v.available_quantity,available:v.in_stock}]));
+    const amounts=Object.fromEntries(variants.map(v=>[v.id,cacheVariant(v)]));
     const updated=now();
     await sql(`INSERT INTO shop_stock_cache(supplier_id,amounts,updated) VALUES(?,?,?)
       ON CONFLICT(supplier_id) DO UPDATE SET amounts=excluded.amounts,updated=excluded.updated`,
@@ -93,12 +97,14 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     }
     return records;
   }
-  function stockOf(row,counts) {
+  function currentVariant(row) {
+    if(!row?.supplier_id || row.stale || !(row.updated>now()-30)) return null;
+    const raw=JSON.parse(row.amounts||"{}");
+    return Object.hasOwn(raw,row.variant_id)?raw[row.variant_id]:null;
+  }
+  function stockOf(row,counts,entry=currentVariant(row)) {
     const linked=!!row?.supplier_id;
-    const raw=JSON.parse(row?.amounts||"{}");
-    const entry=linked && Object.hasOwn(raw,row.variant_id)?raw[row.variant_id]:null;
-    const known=entry && row.updated>now()-30 && !row.stale;
-    const remote=known?(entry.available?entry.quantity:0):linked?null:0;
+    const remote=entry?(entry.available?entry.quantity:0):linked?null:0;
     if(!counts) return !linked?{}:{quantity:remote,available:remote>0,updated:row.updated};
     const local=counts.get(localKey(row.product_id,row.months))||0;
     // An unavailable supplier does not affect verified, locally held accounts.
@@ -120,7 +126,7 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
       } else {
         const v=check.value.variants.find(item=>item.id===row.variant_id);
         row.updated=check.value.updated;
-        row.amounts=JSON.stringify(v?{[v.id]:{quantity:v.available_quantity,available:v.in_stock}}:{});
+        row.amounts=JSON.stringify(v?{[v.id]:cacheVariant(v)}:{});
       }
     }
   }
@@ -140,11 +146,13 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     await refresh(shown,force);
     const items=shown.map(row=>{
       const {product_id:productId,months,name,price,planName,groupId}=row;
-      const {quantity,local,remote,available,updated}=stockOf(row,counts);
+      const variant=currentVariant(row);
+      const {quantity,local,remote,available,updated}=stockOf(row,counts,variant);
       const item={productId,months,name,price,planName,groupId,builtin:Object.hasOwn(catalog,productId),
         description:row.description||"",visible:!!row.visible,quantity,available};
       if(!publicOnly) Object.assign(item,{revision:row.revision,local,remote,updated,source:row.supplier_id ? {
-        productId:row.supplier_id,variantId:row.variant_id,title:row.supplier_title,variantTitle:row.variant_title
+        productId:row.supplier_id,variantId:row.variant_id,title:row.supplier_title,
+        variantTitle:variant?.title||row.variant_title,costVnd:variant?.costVnd??null
       }:null,issue:row.issue});
       return item;
     });

@@ -1,6 +1,7 @@
 .admin-nav { flex-wrap: wrap; gap: 0 24px; }
 #product-search { max-width: 300px; }
-#product-editor { width: min(94vw,600px); }
+#product-editor { width: min(94vw,660px); max-width: 94vw; }
+#products-panel .page-header { flex-direction: row; }
 #product-editor .form-label { margin-top: 15px; font-size: 15px; font-weight: 700; }
 #product-editor .form-control, #product-editor .form-select { font-size: 16px; min-height: 44px; }
 #product-editor select { text-overflow: ellipsis; }
@@ -69,11 +70,44 @@
 .plan-table .in-stock{color:#08735c}
 .plan-table .out-stock{color:#a63111}
 .plan-table tbody tr:hover{background:#fcfcfc}
-.plan-fields-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:18px}
+.plan-fields-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+.source-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.source-fields:has(#variant-group[hidden])>div:first-child{grid-column:1/-1}
+#link-summary{font-size:.875rem}
+.plan-sale{font-variant-numeric:tabular-nums}
+.plan-sale>strong{font-weight:700}
+.plan-sale small{font-weight:500}
+.plan-sale .above-cost,.above-cost{color:#08694f;font-weight:650}
+.plan-sale .below-cost,.below-cost{color:#ac2d12;font-weight:650}
+#plan-suggestion{
+  background:#f7f9fc;border:1px solid #dfe5ed;border-radius:12px;
+  margin-top:16px;padding:0 16px;color:#505d70;font-size:.875rem
+}
+.proposal-line,.proposal-prices,.price-difference{display:grid;gap:12px;align-items:center}
+.proposal-line{grid-template-columns:minmax(0,1fr) 100px;padding:12px 0}
+.proposal-line:not([hidden])+.proposal-line{border-top:1px solid #dfe5ed}
+.proposal-line strong{display:block;color:#182232;font-size:1rem;font-weight:700;margin-top:2px}
+.proposal-line .btn{background:white;font-size:.875rem;color:#a12b05;border-color:#daa995}
+.proposal-line .btn:not(:disabled):hover{background:#ffede6;border-color:var(--accent)}
+.proposal-line .btn:disabled{color:#426151;background:transparent;border-color:transparent;opacity:1}
+.proposal-prices{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+.proposal-prices>div:first-child>span{display:flex;min-height:32px;align-items:center}
+.proposal-prices label{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#product-editor #proposal-rate{
+  display:inline-block;width:auto;padding:4px 24px 4px 8px;min-height:32px;
+  background-position:right 4px center;font-size:.875rem;font-weight:650;color:#25374d
+}
+#price-comparison{padding:12px 0;border-top:1px solid #dfe5ed}
+#price-comparison .price-difference{grid-template-columns:auto minmax(0,1fr)}
+.price-difference strong{text-align:right;font-size:1rem}
+.price-vs-suggestion{display:block;text-align:right;margin-top:2px}
 .form-buttons{justify-content:flex-end;margin-top:20px;border-top:1px solid #e4e7ed;padding-top:16px}
 .form-buttons .btn{min-height:44px}
-#product-editor .card-header{position:sticky;top:0;z-index:2;background:white}
-#product-editor .card-body{padding-top:4px}
+#product-editor .card-header{position:sticky;top:0;z-index:5;background:white}
+#product-editor .card-body{padding-block:4px 0}
+#product-editor .form-buttons{position:sticky;bottom:0;background:white;padding-block:14px;z-index:4}
+#product-editor{scroll-padding-block:75px;overscroll-behavior:contain}
+#product-error:empty{display:none}
 @media(max-width:1040px){
   .plan-table th:last-child,.plan-table td:last-child{padding-right:12px}
   .plan-table .btn{padding:7px 9px}
@@ -85,6 +119,8 @@
   .plan-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);padding:17px 18px 19px;gap:13px 12px;border-top:1px solid #e1e4ea}
   .plan-table td,.plan-table td:first-child,.plan-table td:last-child{display:block;width:auto;border:0;padding:0;font-size:15px}
   .plan-table td:first-child{grid-column:1/3}
+  .plan-table tr:has(.plan-sale small) td:first-child{grid-column:1/2}
+  .plan-table tr:has(.plan-sale small) td:nth-child(2){grid-column:2/-1}
   .plan-table td:nth-child(2){text-align:right;font-weight:700}
   .plan-table td:nth-child(n+3):nth-child(-n+5)::before{content:attr(data-label);display:block;font-size:14px;margin-bottom:4px;color:#536072}
   .plan-table td:nth-child(5){text-align:right}
@@ -102,4 +138,15 @@
   .product-tools #product-count{font-size:14px}
   .plan-fields-grid{grid-template-columns:1fr;gap:0}
   .form-buttons button{flex:1}
+  #plan-suggestion{padding:0 12px}
+  .proposal-line{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .proposal-line .btn{padding-inline:10px}
+  .proposal-line:has(.btn:disabled){grid-template-columns:minmax(0,1fr)}
+  .proposal-line .btn:disabled{display:none}
+  #price-proposal{grid-template-columns:minmax(0,1fr)}
+  .proposal-prices{gap:8px}
+  .proposal-prices label{gap:4px}
+  .proposal-prices>div:nth-child(2),.proposal-prices label{justify-content:end;text-align:right}
+  #price-comparison .price-difference{grid-template-columns:1fr;gap:2px}
+  .price-vs-suggestion,.price-difference strong{text-align:left}
 }
