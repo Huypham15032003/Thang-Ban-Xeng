@@ -195,3 +195,81 @@ body:lang(vi) {
 .account-order-link { font-weight: 700; }
 .account-order-link { text-decoration: underline; text-underline-offset: .2em; }
 
+/* In-flow Zalo chat buttons for the static preview pages. */
+.zalo-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1.5px solid #0058d6;
+  border-radius: 28px;
+  background: #ffffff;
+  color: #0052cc;
+  font: 700 15px/1.35 var(--font-primary);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .16s, border-color .16s, color .16s;
+}
+.zalo-link svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.zalo-link:hover {
+  background: #eef5ff;
+  border-color: #0044ad;
+  color: #003d99;
+  text-decoration: none;
+}
+.zalo-link:focus-visible {
+  outline: 3px solid #141722;
+  outline-offset: 3px;
+}
+.zalo-link--solid {
+  background: #0058d6;
+  border-color: #0058d6;
+  color: #ffffff;
+}
+.zalo-link--solid:hover, .zalo-link--solid:focus-visible {
+  background: #0044ad;
+  border-color: #0044ad;
+  color: #ffffff;
+}
+.rts-cta-area .cta-inner .contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+}
+.rts-cta-area .cta-inner .contact a.zalo-link {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #0052cc;
+  font-size: 15px;
+  font-weight: 700;
+  gap: 9px;
+  padding: 10px 20px;
+}
+.rts-cta-area .cta-inner .contact a.zalo-link:hover {
+  background: #eef5ff;
+  color: #003d99;
+}
+.rts-cta-area .cta-inner .contact a.zalo-link:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+}
+.shop-filter-area .select-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.product-zalo-row { margin-top: 14px; }
+.footer-zalo-actions { margin-top: 14px; }
+.footer-bg .zalo-link:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+}
+

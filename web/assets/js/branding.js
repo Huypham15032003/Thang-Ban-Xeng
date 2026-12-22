@@ -21,9 +21,12 @@ async function applyShop(){
   if(copyright) copyright.textContent="© "+config.name;
   const help=document.querySelector('.site-footer nav[aria-label="Hỗ trợ"]');
   if(help){
+    const normalize=u=>u.replace(/\/+$/,"").toLowerCase();
+    const existing=[...(help.closest(".site-footer")?.querySelectorAll("a[href]")||[])].map(el=>normalize(el.href));
     for(const key of ["Zalo","Telegram","Facebook"]){
       const url=config[key.toLowerCase()];
       if(!url)continue;
+      if(key==="Zalo"&&existing.includes(normalize(url)))continue;
       const a=node("a",key);a.href=url;a.target="_blank";a.rel="noopener noreferrer";help.append(a);
     }
   }
