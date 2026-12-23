@@ -58,7 +58,10 @@
       </div>
     </div>
     <div class="product-tools">
-      <input class="form-control" type="search" id="product-search" aria-label="Tìm sản phẩm hoặc gói" placeholder="Tìm sản phẩm, gói hoặc nguồn hàng" maxlength="120">
+      <input class="form-control" type="search" id="product-search" aria-label="Tìm sản phẩm hoặc gói" placeholder="Tìm sản phẩm, phân loại, gói hoặc nguồn hàng" maxlength="120">
+      <select class="form-select" id="product-category" aria-label="Phân loại sản phẩm">
+        <option value="">Tất cả phân loại</option>
+      </select>
       <select class="form-select" id="product-filter" aria-label="Trạng thái của gói">
         <option value="">Tất cả gói</option><option value="live">Đang bán</option>
         <option value="empty">Hết hàng</option><option value="hidden">Đang ẩn</option>
@@ -71,17 +74,24 @@
   <main class="container-xl" id="provider-panel">
     <div class="page-header d-flex align-items-start justify-content-between gap-3 flex-wrap">
       <div><h1 class="page-title">Nhà cung cấp</h1>
-        <p class="text-secondary mt-2 mb-0">RoboticVN · Chọn mặt hàng và biến thể để gắn với sản phẩm trong cửa hàng.</p>
+        <p class="text-secondary mt-2 mb-0">RoboticVN · Chọn mặt hàng và biến thể để gắn với sản phẩm trong cửa hàng hoặc nhập toàn bộ danh mục.</p>
       </div>
-      <button id="provider-reload" class="btn">Làm mới dữ liệu</button>
+      <div class="d-flex gap-2 flex-wrap">
+        <button id="provider-reload" class="btn">Làm mới dữ liệu</button>
+        <button id="provider-import-open" class="btn btn-dark">Nhập toàn bộ danh mục</button>
+      </div>
     </div>
     <div class="card provider-profile" id="provider-profile" role="status"></div>
+    <section class="card import-report" id="provider-import-report" aria-label="Kết quả nhập danh mục RoboticVN" aria-live="polite" hidden></section>
     <div class="provider-layout">
       <section class="card" aria-label="Danh mục RoboticVN">
         <div class="card-body">
           <h2 class="card-title mb-3" id="provider-count">Danh mục</h2>
           <form id="provider-filter" role="search">
-            <input class="form-control" type="search" id="provider-query" placeholder="Tìm theo tên hoặc mã" aria-label="Tìm trong danh mục RoboticVN" maxlength="120">
+            <input class="form-control" type="search" id="provider-query" placeholder="Tìm theo tên, phân loại hoặc mã" aria-label="Tìm trong danh mục RoboticVN" maxlength="120">
+            <select class="form-select mt-2" id="provider-category" aria-label="Lọc danh mục RoboticVN theo phân loại">
+              <option value="">Tất cả phân loại</option>
+            </select>
           </form>
         </div>
         <div id="provider-catalog" aria-live="polite"></div>
@@ -107,6 +117,9 @@
       <div id="custom-inputs">
         <label class="form-label" for="account-name">Tên sản phẩm</label>
         <input id="account-name" class="form-control" maxlength="120" placeholder="Ví dụ Adobe Creative Cloud" required>
+        <label class="form-label" for="account-category">Phân loại</label>
+        <input id="account-category" class="form-control" list="category-options" maxlength="60" placeholder="Ví dụ AI & Công cụ">
+        <datalist id="category-options"></datalist>
         <label class="form-label" for="account-description">Mô tả trên cửa hàng</label>
         <textarea class="form-control" id="account-description" rows="2" maxlength="600" placeholder="Quyền lợi chung của các gói"></textarea>
       </div>
@@ -165,6 +178,30 @@
       <div class="form-buttons">
         <button id="product-cancel" type="button" class="btn">Hủy</button>
         <button id="product-save" type="submit" class="btn btn-dark">Lưu sản phẩm</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="provider-import-dialog" aria-labelledby="import-dialog-title">
+    <div class="card-header">
+      <h2 id="import-dialog-title" class="card-title">Nhập toàn bộ danh mục RoboticVN</h2>
+      <button type="button" class="btn-close ms-auto" aria-label="Đóng hộp thoại nhập" id="import-close"></button>
+    </div>
+    <form id="provider-import-form" class="card-body">
+      <p class="text-secondary mt-2 mb-3">Tự động đọc toàn bộ các trang danh mục RoboticVN, phân loại theo nhóm, tạo từng gói theo biến thể và đồng bộ tồn bán theo RoboticVN. Dữ liệu quản trị viên đã sửa và liên kết sẵn có sẽ được giữ nguyên; biến thể thiếu giá VND sẽ được bỏ qua và báo rõ.</p>
+      <label class="form-label" for="import-markup">Mức cộng giá gợi ý từ giá nhập NCC</label>
+      <select id="import-markup" class="form-select">
+        <option value="10" selected>+10% (mặc định)</option>
+        <option value="15">+15%</option>
+        <option value="20">+20%</option>
+      </select>
+      <label class="form-check mt-3">
+        <input class="form-check-input" type="checkbox" id="import-visible" checked>
+        <span class="form-check-label">Hiển thị ngay các gói mới tạo trên cửa hàng</span>
+      </label>
+      <p class="text-secondary mt-3 mb-0">Hệ thống nhập theo từng lô nhỏ để tôn trọng giới hạn 110 lượt/61 giây của RoboticVN và giới hạn thời gian yêu cầu. Bạn có thể dừng hoặc chạy lại an toàn sau lỗi.</p>
+      <div class="form-buttons">
+        <button id="import-cancel" type="button" class="btn">Hủy</button>
+        <button id="import-start" type="submit" class="btn btn-dark">Bắt đầu nhập</button>
       </div>
     </form>
   </dialog>

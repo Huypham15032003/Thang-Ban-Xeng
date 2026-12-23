@@ -309,3 +309,16 @@ html:has(.cart-drawer[open]) { overflow: hidden; }
 .account-product .plan-price output{font-size:24px}
 .account-product .plan-picker .account-stock{margin-bottom:14px}
 .catalog-info h2,.ms-single-product_title,#offer-title{overflow-wrap:anywhere}
+.account-filter-tools{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.account-filter-search,.account-filter-select{
+  min-height:44px;padding:8px 14px;border:1px solid #c8cad0;border-radius:10px;
+  font-size:15px;color:var(--ink);background:#fff
+}
+.account-filter-search{flex:1 1 240px;max-width:380px}
+.account-filter-select{min-width:190px}
+.account-category{
+  display:inline-flex;align-items:center;margin-top:12px;padding:3px 10px;border-radius:999px;
+  background:#f1f4f9;color:#2e486c;font-size:13px;font-weight:700
+}
+.account-product h3{margin-top:10px}
+.account-empty{color:var(--muted);font-size:16px;margin:0}

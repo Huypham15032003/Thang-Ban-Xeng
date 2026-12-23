@@ -463,6 +463,56 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
     }
     if(req.method!=="POST") fail("method",405);
     const b=await readJSON(req);
+    if(route==="supplier-import"){
+      const batch=await stock.fetchSupplierImportBatch(b);
+      let merged;
+      if(batch.fetched.length){
+        const apply=async()=>{
+          cache=null;
+          const {state}=await (cache??=load());
+          checkAdmin(state,actor);
+          const currentListings=state.listings?state.listings.map(r=>({...r})):await stock.listingRows();
+          const outcome=stock.mergeSupplierImport(currentListings,batch.fetched,batch.options);
+          if(!outcome.createdPlans) return outcome;
+          return transaction(d=>{
+            checkAdmin(d,actor);
+            d.listings=outcome.records;
+            d.catalogVersion=(d.catalogVersion||0)+1;
+            d.version++;
+            const note=`Tạo ${outcome.createdProducts} sản phẩm · ${outcome.createdPlans} gói · Bỏ qua ${outcome.skippedExisting} đã có`+
+              (outcome.skippedMissingPrice?` · ${outcome.skippedMissingPrice} thiếu giá`:"")+
+              (batch.errors.length?` · ${batch.errors.length} lỗi`:"");
+            audit(d,actor,"supplier_import","RoboticVN",note);
+            return outcome;
+          });
+        };
+        try{
+          merged=await apply();
+        }catch(err){
+          if(err.message==="write_conflict") merged=await apply();
+          else throw err;
+        }
+      }else{
+        merged={createdProducts:0,createdPlans:0,skippedExisting:0,skippedMissingPrice:0,skippedEmpty:0,
+          missingPrices:[],categoryCounts:{},categorySources:{supplier:0,inferred:0,fallback:0}};
+      }
+      const {records:_records,...summary}=merged;
+      const latest=await read();
+      return json({
+        ...summary,
+        version:latest.catalogVersion||0,
+        processed:batch.processed,
+        total:batch.total,
+        nextOffset:batch.nextOffset,
+        remainingIds:batch.remainingIds,
+        done:batch.done,
+        rateLimited:batch.rateLimited,
+        pausedByTime:batch.pausedByTime,
+        retryAfter:batch.retryAfter,
+        errors:batch.errors,
+        ...(batch.fatalError&&{fatalError:batch.fatalError.message})
+      });
+    }
     if(route==="products"){
       if((b.version??0)!==(s.catalogVersion||0)) fail("product_conflict",409);
       const {records,target,note,...saved}=await stock.editPlans(b);
