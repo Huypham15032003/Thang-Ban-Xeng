@@ -302,14 +302,6 @@ body:lang(vi) { overflow: clip visible; }
 .shopr-wrapper .content-area h2.title { line-height: 1.35; font-weight: 700; }
 .shopr-wrapper .button-area .rts-link-btn { color: white; }
 .ms-single-product__content .ms-single-product_title { font-size: clamp(28px, 3vw, 42px); font-weight: 700; }
-button.progress-wrap {
-  padding: 0;
-  border: none;
-  background: white;
-  z-index: 1010;
-  bottom: 14px;
-  right: 14px;
-}
 @media (min-width: 800px) and (max-width: 1279px) {
   .footer-note { padding-right: 54px; }
 }
@@ -330,7 +322,7 @@ button.progress-wrap {
 .shop-popup button{padding:10px 22px;border-radius:24px;background:#bd3509;color:white;font-weight:700}
 .brand-link strong{font-size:20px;line-height:1.2;overflow-wrap:anywhere;color:var(--ink)}
 
-/* In-flow Zalo chat buttons keep support accessible without covering buy actions or floating layers. */
+/* Zalo links in the storefront and the floating shortcut. */
 .zalo-link {
   display: inline-flex;
   align-items: center;
@@ -374,6 +366,44 @@ button.progress-wrap {
   color: #ffffff;
 }
 .zalo-link--solid:active { background: #003891; border-color: #003891; }
+/* Keep chat and back-to-top together, below open menus and dialogs. */
+.page-actions {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 1010;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.page-actions > * {
+  pointer-events: auto;
+  box-shadow: 0 3px 14px #0a214b30;
+}
+.page-actions .progress-wrap {
+  position: relative;
+  inset: auto;
+  padding: 0;
+  border: none;
+  background: white;
+}
+.page-actions .zalo-link--floating {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid white;
+  background: #0068e8;
+  color: white;
+  font: 800 15px/1 var(--font-primary);
+  letter-spacing: -.5px;
+}
+.page-actions .zalo-link--floating:is(:hover, :focus-visible) {
+  background: #0044ad;
+  color: white;
+}
 .product-zalo-row { margin-top: 12px; }
 .zalo-link--product {
   width: 100%;
@@ -381,7 +411,6 @@ button.progress-wrap {
   padding: 11px 18px;
   font-size: 16px;
 }
-.footer-brand .zalo-link { margin-top: 16px; }
 .rts-car-list-wrapper .rts-btn-wrapper {
   display: flex;
   flex-wrap: wrap;
@@ -415,6 +444,8 @@ button.progress-wrap {
   font-size: 15px;
   line-height: 1.5;
 }
+/* The single built-in product already has a chat link in its card. */
+#account-products[hidden] + .zalo-support-bar { display: none; }
 .checkout-zalo { margin-top: 28px; }
 @media (max-width: 575px) {
   .zalo-support-bar { padding: 16px 18px; }

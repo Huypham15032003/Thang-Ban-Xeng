@@ -26,7 +26,8 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     return {used,limit:110,remaining,retryAfter};
   }
   async function get(path,timeoutMs=9500) {
-    if (!env.ROBOTICVN_API_KEY) fail("supplier_config",503);
+    const apiKey=env.ROBOTICVN_API_KEY?.trim();
+    if (!apiKey) fail("supplier_config",503);
     // Shared rolling budget across isolates and users. Keep headroom below 120/min.
     const time=now();
     await sql("DELETE FROM shop_supplier_requests WHERE requested<=?",time-61).run();
@@ -37,7 +38,7 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     try {
       response=await fetch("https://api.roboticvn.com/api/v2"+path,{
         method:"GET",redirect:"manual",signal:AbortSignal.timeout(limitMs),
-        headers:{"Accept":"application/json","Accept-Language":"vi-VN","Cache-Control":"no-store","x-api-key":env.ROBOTICVN_API_KEY}
+        headers:{"Accept":"application/json","Accept-Language":"vi-VN","Cache-Control":"no-store","x-api-key":apiKey}
       });
     } catch { fail("supplier_offline",502); }
     if (response.status===429) fail("supplier_limit",429);

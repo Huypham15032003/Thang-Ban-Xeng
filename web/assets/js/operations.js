@@ -36,7 +36,7 @@ const actions=content=>`<div class="op-actions">${content}</div>`;
 const submit=label=>`<button class="btn btn-dark" type="submit">${esc(label)}</button>`;
 const pager=data=>data.page>1||data.more?`<div class="op-pager">${data.page>1?btn("prev","Trước"):""} Trang ${data.page} ${data.more?btn("next","Sau"):""}</div>`:"";
 const filters=content=>`<form data-form="filter" class="op-filter">${content}${submit("Lọc")}${btn("clear","Đặt lại")}</form>`;
-const roles={User:"User",CTV:"CTV",Admin:"Admin"};
+const memberRoles={User:"User",CTV:"CTV"};
 let view,title,query={},result,section="payment",serial=0,toastTimer,noticeTimer,modalSubmit,stockFocus="",busy=false;
 function inform(text,warning=false){
   clearTimeout(toastTimer);toast.textContent=text;toast.hidden=false;
@@ -126,15 +126,15 @@ function confirmOrder(key,id,button){
 }
 function members(){
   const search=filters(input("Tìm thành viên","q",query.q,'type="search" placeholder="Tên hoặc email"')+
-    select("Vai trò","role",{"":"Tất cả",...roles},query.role)+select("Trạng thái","state",{"":"Tất cả",active:"Hoạt động",blocked:"Bị khóa"},query.state));
+    select("Vai trò","role",{"":"Tất cả",...memberRoles,Admin:"Admin"},query.role)+select("Trạng thái","state",{"":"Tất cả",active:"Hoạt động",blocked:"Bị khóa"},query.state));
   return header("Quản lý quyền truy cập, chiết khấu và ví thử nghiệm. Mỗi xu tương ứng 1 ₫.")+
     panel("Thành viên · "+result.count,search+table(["Thành viên","Số dư","Đã nạp","Vai trò","Trạng thái","Ngày đăng ký","Thao tác"],
       result.rows.map(u=>{
-        const protect=u.id===result.self||u.root||(!result.root&&u.role==="Admin");
+        const protect=u.id===result.self||u.root;
         return [btn("member",u.name,u.id,"op-link")+sub(u.email)+sub(u.provider==="google"?"Google":"Mật khẩu"),
         xu(u.balance),money(u.deposit),badge(u.role==="Admin"?"paid":"cancelled",u.role)+sub("Giảm "+u.discount+"%"),
         u.banned?badge("refunded","Bị khóa"):badge("completed","Hoạt động"),when(u.created_at),
-        actions(btn("member","Chi tiết",u.id,"btn-sm")+(u.role==="Admin"&&!result.root?"":btn("balance","Điều chỉnh ví",u.id,"btn-sm"))+
+        actions(btn("member","Chi tiết",u.id,"btn-sm")+btn("balance","Điều chỉnh ví",u.id,"btn-sm")+
           (protect?"":btn("role","Phân quyền",u.id,"btn-sm")+btn(u.banned?"unban":"ban",u.banned?"Mở khóa":"Khóa",u.id,"btn-sm")))];
       }),"Không tìm thấy thành viên.")+pager(result));
 }
@@ -151,8 +151,7 @@ async function memberAction(key,id){
   let fields="";
   if(key==="balance") fields=grid(select("Thao tác","action",{credit:"Cộng xu",debit:"Trừ xu",deposit:"Ghi nhận nạp tiền"},"credit")+input("Số xu","amount","",positive))+
     sub("Chỉ mục Ghi nhận nạp tiền được tính vào tổng tiền nạp.");
-  if(key==="role") fields=grid(select("Vai trò","role",result.root?roles:{User:"User",CTV:"CTV"},u.role)+input("Giảm giá (%)","discount",u.discount,'type="number" min="0" max="100" required'))+
-    sub("Admin có thể xem dữ liệu giao hàng và cài đặt thanh toán. Chỉ chủ cửa hàng có thể cấp quyền này.");
+  if(key==="role") fields=grid(select("Vai trò","role",memberRoles,u.role)+input("Giảm giá (%)","discount",u.discount,'type="number" min="0" max="100" required'));
   if(key==="ban") fields="<p>Thành viên sẽ không thể đăng nhập hoặc mua hàng, kể cả khi đã mở giỏ.</p>";
   dialog(labels[key]||"Điều chỉnh ví",`<div><b>${esc(u.email)}</b>${sub("Số dư "+xu(u.balance))}</div>`+fields+reason(),
     data=>save("members",{...data,id,action:data.action||key,amount:data.amount?Number(data.amount):undefined,discount:Number(data.discount||0)}));

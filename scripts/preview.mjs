@@ -2,12 +2,15 @@
 import {createServer} from "node:http";
 import {localStore} from "./local-store.mjs";
 import {localEnvironment} from "./local-objects.mjs";
+import {previewConfig} from "./preview-config.mjs";
 import "./build.mjs";
 const {default:worker}=await import("../dist/server/index.js");
 const db=localStore();
 const local=localEnvironment();
+const config=previewConfig();
+if (!config.supplierKey()) console.warn("RoboticVN: missing ROBOTICVN_API_KEY. Set it in .env.local and refresh the supplier page.");
 const opt=flag=>process.argv.includes(flag) ? process.argv[process.argv.indexOf(flag)+1] : undefined;
-const port=Number(opt("--port") || process.env.PORT || 8001);
+const port=Number(opt("--port") || config.PORT || 8001);
 createServer(async(req,res)=>{
   try {
     const headers = new Headers(req.headers);
@@ -19,9 +22,10 @@ createServer(async(req,res)=>{
     const method=req.method;
     const request=new Request("http://"+req.headers.host+req.url,{method,headers,duplex:"half",
       body:["POST","PUT","PATCH"].includes(method)?req:undefined});
-    const result=await worker.fetch(request,{...local,DB:db,GOOGLE_CLIENT_ID:process.env.GOOGLE_CLIENT_ID,
-      SHOP_ADMIN_GOOGLE_EMAIL:process.env.SHOP_ADMIN_GOOGLE_EMAIL,
-      ROBOTICVN_API_KEY:process.env.ROBOTICVN_API_KEY,
+    let supplierKey;
+    const result=await worker.fetch(request,{...local,DB:db,GOOGLE_CLIENT_ID:config.GOOGLE_CLIENT_ID,
+      SHOP_ADMIN_GOOGLE_EMAIL:config.SHOP_ADMIN_GOOGLE_EMAIL,
+      get ROBOTICVN_API_KEY(){return supplierKey??=config.supplierKey()||"";},
       SHOP_ADMIN_SITE_USER:"local-preview",SHOP_ADMIN_EMAIL:"seedy@sites.test"});
     res.statusCode=result.status;
     for (const [key,value] of result.headers) if (key!=="set-cookie") res.setHeader(key,value);

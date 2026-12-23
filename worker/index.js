@@ -500,7 +500,7 @@ async function handleAccount(req,env,path) {
       const state=await shop.read();
       const info=shop.summary(state,row);
       if(info.banned) return json({account:null,banned:true,isAdmin:false,cart:null,googleEnabled:!!id});
-      return json({account:{...profile(row),...info},isAdmin:shop.admin(state,row),isOwner:isOwner(req,env),
+      return json({account:{...profile(row),...info},isAdmin:shop.admin(state,row),
         googleEnabled:!!id,cart:{scope:row.id,count:shop.count(state,row.id)}});
     }
     if (path==="/api/account/cart") return handleCart(req,sql,row?.id,stock);
@@ -508,7 +508,7 @@ async function handleAccount(req,env,path) {
       if (!row) fail("login_required",401);
       return handleOrders(req,db,sql,row.id,stock);
     }
-    return json({account:profile(row),isAdmin:isAdmin(req,env,row),isOwner:isOwner(req,env),
+    return json({account:profile(row),isAdmin:isAdmin(req,env,row),
       googleEnabled:!!id,cart:row ? {scope:row.id,count:row.cart_count} : null});
   }
   if (req.method!=="POST") fail("method",405);
@@ -544,10 +544,6 @@ async function handleAccount(req,env,path) {
     const valid=await sql("DELETE FROM google_challenges WHERE digest=? AND site_user=? AND expires_at>? RETURNING digest",binding,user.id,now()).first();
     if (!valid) fail("challenge",401);
     const ident=await verifyGoogle(body.credential,id,body.nonce);
-    if (body.admin && !isAdmin(req,env,{provider:"google",email:ident.email})) {
-      const known=shop && await sql("SELECT id FROM shop_accounts WHERE site_user=? AND provider='google' AND subject=?",user.id,ident.subject).first();
-      if(!known || !shop.admin(await shop.read(),{id:known.id,provider:"google",email:ident.email})) fail("admin_google",403);
-    }
     ({account,created}=await googleProfile(sql,user,ident));
   } else if (path==="/api/account/password") {
     account=await passwordProfile(sql,user,body);
@@ -591,7 +587,7 @@ async function servePage(request,path,env) {
     const actor=await adminAccess(request,env,sql,openShop(request,env,sql),token ? await digest(token) : "");
     if(!actor&&!isOwner(request,env)) return new Response("Trang dành cho quản trị viên.",{status:403,headers:{"Cache-Control":"private, no-store"}});
     if (!actor) return new Response(null,{status:302,headers:{
-      "Cache-Control":"private, no-store","Location":"/account.html?admin"
+      "Cache-Control":"private, no-store","Location":"/account.html"
     }});
   }
   const file=assets[name] || assets[name+".html"];

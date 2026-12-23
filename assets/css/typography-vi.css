@@ -195,7 +195,7 @@ body:lang(vi) {
 .account-order-link { font-weight: 700; }
 .account-order-link { text-decoration: underline; text-underline-offset: .2em; }
 
-/* In-flow Zalo chat buttons for the static preview pages. */
+/* Zalo links in the storefront and the floating shortcut. */
 .zalo-link {
   display: inline-flex;
   align-items: center;
@@ -237,6 +237,44 @@ body:lang(vi) {
   border-color: #0044ad;
   color: #ffffff;
 }
+/* Keep chat and back-to-top together, below open menus and dialogs. */
+.page-actions {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 1010;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.page-actions > * {
+  pointer-events: auto;
+  box-shadow: 0 3px 14px #0a214b30;
+}
+.page-actions .progress-wrap {
+  position: relative;
+  inset: auto;
+  padding: 0;
+  border: none;
+  background: white;
+}
+.page-actions .zalo-link--floating {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid white;
+  background: #0068e8;
+  color: white;
+  font: 800 15px/1 var(--font-primary);
+  letter-spacing: -.5px;
+}
+.page-actions .zalo-link--floating:is(:hover, :focus-visible) {
+  background: #0044ad;
+  color: white;
+}
 .rts-cta-area .cta-inner .contact {
   display: flex;
   flex-wrap: wrap;
@@ -267,9 +305,4 @@ body:lang(vi) {
   gap: 12px;
 }
 .product-zalo-row { margin-top: 14px; }
-.footer-zalo-actions { margin-top: 14px; }
-.footer-bg .zalo-link:focus-visible {
-  outline: 3px solid #ffffff;
-  outline-offset: 3px;
-}
 

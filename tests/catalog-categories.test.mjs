@@ -62,6 +62,22 @@ test("Missing or generic supplier categories fall back to title inference and th
   );
 });
 
+test("RoboticVN product names without supplier categories map to the storefront filters", () => {
+  const groups = {
+    "AI & Công cụ": ["Muse AI", "🔥 Veo 4", "Kiro", "Pixverse", "Dreamina", "Open Art", "Higgsfield",
+      "QWEN", "KREA AI", "ArtCraft", "Pippit", "Pollo AI", "Akool", "Seedance", "Invideo"],
+    "Thiết kế & Đồ họa": ["Meitu", "Wink", "Artlist"],
+    "Học tập": ["Wordwall", "Cousera", "Hanzii"],
+    "Mạng xã hội & Liên lạc": ["vidIQ"],
+    "Lưu trữ & Cloud": ["Supabase"],
+    "Văn phòng & Năng suất": ["Trading View"],
+    "Thử nghiệm": ["TEST API"]
+  };
+  for (const [category, titles] of Object.entries(groups)) {
+    for (const title of titles) assert.equal(classifySupplierProduct({title}).category, category, title);
+  }
+});
+
 test("Category normalization and text trimming keep length limits and avoid splitting surrogate pairs", () => {
   assert.equal(normalizeCategory("   "), "");
   assert.equal(normalizeCategory("Khác"), "");

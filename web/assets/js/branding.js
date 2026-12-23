@@ -22,7 +22,7 @@ async function applyShop(){
   const help=document.querySelector('.site-footer nav[aria-label="Hỗ trợ"]');
   if(help){
     const normalize=u=>u.replace(/\/+$/,"").toLowerCase();
-    const existing=[...(help.closest(".site-footer")?.querySelectorAll("a[href]")||[])].map(el=>normalize(el.href));
+    const existing=[...document.querySelectorAll(".site-footer a[href], .page-actions a[href]")].map(el=>normalize(el.href));
     for(const key of ["Zalo","Telegram","Facebook"]){
       const url=config[key.toLowerCase()];
       if(!url)continue;

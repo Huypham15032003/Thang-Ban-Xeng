@@ -15,7 +15,9 @@ const importOpen=get("provider-import-open"),importReport=get("provider-import-r
 const importMarkup=get("import-markup"),importVisible=get("import-visible");
 const issues={
   forbidden:"Hãy đăng nhập lại bằng tài khoản Google quản trị.",
-  supplier_config:"Chưa cấu hình kết nối RoboticVN.",
+  supplier_config:["localhost","127.0.0.1","[::1]"].includes(location.hostname)
+    ? "Thiếu khóa RoboticVN. Điền ROBOTICVN_API_KEY vào .env.local, bỏ dấu # ở đầu dòng rồi bấm “Làm mới dữ liệu”."
+    : "Máy chủ chưa có khóa ROBOTICVN_API_KEY. Hãy kiểm tra cấu hình RoboticVN.",
   supplier_access:"RoboticVN từ chối truy cập. Kiểm tra quyền của khóa API.",
   supplier_limit:"Đã chạm giới hạn 110 lượt/61 giây của RoboticVN. Hãy đợi ít phút rồi tiếp tục.",
   supplier_offline:"Chưa kết nối được RoboticVN. Hãy thử lại.",
@@ -269,7 +271,13 @@ export async function loadProvider() {
   get("provider-details").replaceChildren(node("p","Chọn một sản phẩm trong danh mục để xem giá nhập, số lượng và các biến thể.","p-4 m-0 text-secondary"));
   const info=loadProfile();
   try { await readCatalog(); showCatalog(); }
-  catch (err) { get("provider-catalog").textContent=errorText(err); }
+  catch (err) {
+    catalog=[];
+    total=0;
+    get("provider-count").textContent="Danh mục";
+    get("load-more").hidden=true;
+    get("provider-catalog").textContent=errorText(err);
+  }
   await info;
   get("provider-reload").disabled=importState.running;
 }

@@ -177,7 +177,6 @@
   .shop-single .ms-single-product__content { margin-left: 0; }
 }
 @media (max-width: 575px) {
-  body:has(.plan-picker) .progress-wrap { display: none; }
   .catalog-main, #creative-cloud { scroll-margin-top: 68px; }
   .catalog-main { padding-block: 24px 32px; }
   .catalog-info h2 { font-size: 24px; }

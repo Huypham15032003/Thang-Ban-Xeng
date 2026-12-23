@@ -70,20 +70,32 @@ test("Product list and product detail pages include dedicated in-flow Zalo CTA b
   assert.ok(!/zalo\.me|zalo-link/i.test(adminHtml), "web/admin.html must remain unchanged without Zalo links");
 });
 
-test("Zalo button styles enforce touch targets, keyboard focus rings, and non-floating flow", async () => {
+test("A single fixed Zalo shortcut shares the back-to-top controls on each sales page", async () => {
+  for (const file of [...WEB_SALES_PAGES, ...STATIC_SALES_PAGES]) {
+    const html = await readFile(file, "utf8");
+    const actions = html.match(/<div class="page-actions">([\s\S]*?)<\/div>/)?.[1];
+    assert.ok(actions, file);
+    assert.equal(html.match(/zalo-link--floating/g)?.length, 1, file);
+    assert.doesNotMatch(html, /footer-zalo-actions|<div class="footer-brand">(?:(?!<\/div>)[\s\S])*zalo-link/);
+    assert.equal(extractZaloAnchors(actions).length, 1, file);
+    assert.match(actions, /zalo-link--floating/);
+    if (file !== "web/checkout.html") assert.match(actions, /<button class="progress-wrap"/);
+  }
   for (const cssFile of ["web/assets/css/navigation.css", "assets/css/typography-vi.css"]) {
     const css = await readFile(cssFile, "utf8");
     const zaloSection = css.slice(css.indexOf(".zalo-link"));
     assert.ok(zaloSection.includes("min-height: 44px"), `${cssFile} must set >=44px touch target`);
     assert.ok(zaloSection.includes(":focus-visible"), `${cssFile} must style keyboard focus`);
-    assert.ok(!/position\s*:\s*fixed/i.test(zaloSection), `${cssFile} must keep Zalo buttons in flow (no fixed overlap)`);
+    assert.match(css, /\.page-actions\s*\{[^}]*position:\s*fixed/);
+    assert.match(css, /\.page-actions \.progress-wrap\s*\{[^}]*position:\s*relative/);
+    assert.doesNotMatch(css, /\.zalo-link\s*\{[^}]*position:\s*fixed/);
   }
 });
 
-test("branding.js deduplicates footer Zalo links when appearance config matches existing link", async () => {
+test("branding.js skips footer Zalo links matching the floating shortcut", async () => {
   const brandingJs = await readFile("web/assets/js/branding.js", "utf8");
   assert.ok(
-    brandingJs.includes('key==="Zalo"') && brandingJs.includes("existing.includes"),
-    "branding.js must skip duplicating an identical Zalo URL already present in the footer",
+    brandingJs.includes('key==="Zalo"') && brandingJs.includes("existing.includes") && brandingJs.includes(".page-actions a[href]"),
+    "branding.js must skip duplicating the Zalo shortcut in the footer",
   );
 });

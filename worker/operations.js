@@ -27,9 +27,14 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
   const member=(s,id)=>s.members[id]||{balance:0,deposit:0,role:"User",discount:0,banned:false};
   const current=(s,id)=>s.members[id]??={...member(s,id)};
   const active=(s,id)=>{if(member(s,id).banned) fail("banned",403);};
-  const admin=(s,row)=>!!row && !member(s,row.id).banned && (isRoot(row)||member(s,row.id).role==="Admin");
+  // Only the configured Google owner can administer the store, including on
+  // installations with older member records containing delegated Admin roles.
+  const admin=(s,row)=>!!row && !member(s,row.id).banned && isRoot(row);
   const checkAdmin=(s,row)=>{if(!admin(s,row)) fail("forbidden",403);};
-  const summary=(s,row)=>({...member(s,row.id),...(isRoot(row)?{role:"Admin"}:{})});
+  const summary=(s,row)=>{
+    const info=member(s,row.id);
+    return {...info,role:isRoot(row)?"Admin":info.role==="CTV"?"CTV":"User"};
+  };
   const decodeKey=async()=>{
     if(!env.BUCKET || !/^[0-9a-f]{64}$/.test(env.SHOP_OPERATIONS_KEY)) fail("store_unavailable",503);
     return crypto.subtle.importKey("raw",Uint8Array.from(env.SHOP_OPERATIONS_KEY.match(/../g),s=>parseInt(s,16)),
@@ -329,8 +334,6 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
   function editUser(s,actor,b,people){
     const u=people.find(person=>person.id===b.id);
     if(!u) fail("user_missing",404);
-    const root=isRoot(actor);
-    if((u.root||u.role==="Admin")&&!root) fail("forbidden",403);
     const profile=current(s,u.id),note=reason(b);
     let target=u.email;
     if(["deposit","credit","debit"].includes(b.action)){
@@ -342,8 +345,8 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
       if(b.action==="ban"||b.action==="unban"){
         profile.banned=b.action==="ban";
       } else if(b.action==="role"){
-        if(!["User","CTV","Admin"].includes(b.role)) fail("input");
-        if(b.role==="Admin"&&!root) fail("forbidden",403);
+        if(b.role==="Admin") fail("forbidden",403);
+        if(!["User","CTV"].includes(b.role)) fail("input");
         profile.role=b.role;
         profile.discount=amount(b.discount,0,100);
         target+=" · "+b.role+" · "+profile.discount+"%";

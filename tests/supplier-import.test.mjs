@@ -77,7 +77,7 @@ async function setupEnv(t) {
   const sig = await crypto.subtle.sign(alg, privateKey, Buffer.from(input));
   const owner = await api(
     "/google",
-    { nonce: challenge.data.nonce, credential: input + "." + Buffer.from(sig).toString("base64url"), admin: true },
+    { nonce: challenge.data.nonce, credential: input + "." + Buffer.from(sig).toString("base64url") },
     challenge
   );
   assert.equal(owner.status, 200);

@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
+import {mkdtempSync,unlinkSync,rmdirSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {previewConfig} from "../scripts/preview-config.mjs";
 import {localStore} from "../scripts/local-store.mjs";
 import worker from "../worker/index.js";
 import {loginDestination} from "../web/assets/js/account-routes.js";
@@ -244,7 +248,7 @@ const ownerEnv={SHOP_ADMIN_SITE_USER:"visitor-a",SHOP_ADMIN_EMAIL:"customer@exam
 test("Normal Google sign-in opens the supplier tab for the verified owner, even without an admin request",async t=>{
   const {api,challenge}=googleFixture(t);
   const proof=await challenge({email:"OWNER@example.com"});
-  const signed=await api("/google",{...proof.body,admin:false},{...proof,env:ownerEnv});
+  const signed=await api("/google",proof.body,{...proof,env:ownerEnv});
   assert.equal(signed.status,200);
   const session={...signed,env:ownerEnv};
   const {isAdmin}= (await api("",undefined,session)).data;
@@ -271,7 +275,7 @@ test("Regular Google sign-in keeps the customer home and pending cart without gr
 async function ownerFixture(t,db) {
   const {api,challenge}=googleFixture(t,db);
   const proof=await challenge({email:ownerEnv.SHOP_ADMIN_GOOGLE_EMAIL});
-  const owner=await api("/google",{...proof.body,admin:true},{...proof,env:ownerEnv});
+  const owner=await api("/google",proof.body,{...proof,env:ownerEnv});
   assert.equal(owner.status,200);
   owner.env=ownerEnv;
   t.mock.restoreAll();
@@ -432,10 +436,10 @@ test("Owner identity alone, matching local email and unrelated Google sessions d
   const {api,challenge}=googleFixture(t);
   const env=ownerEnv;
   const local=await api("/password",{mode:"register",email:env.SHOP_ADMIN_GOOGLE_EMAIL,password:crypto.randomUUID()},{env});
-  const denied=await challenge({email:"visitor@example.com"});
-  assert.equal((await api("/google",{...denied.body,admin:true},{...denied,env})).data.error,"admin_google");
   const proof=await challenge({email:"visitor@example.com"});
-  const wrong=await api("/google",proof.body,{...proof,env});
+  // Outdated clients can still sign in but cannot choose a role.
+  const wrong=await api("/google",{...proof.body,admin:true},{...proof,env});
+  assert.equal(wrong.status,200);
   for (const opts of [{env},{...local,env},{...wrong,env}]) {
     assert.equal((await api("",undefined,opts)).data.isAdmin,false);
     for (const path of ["/admin","/admin/prices","/admin/products","/admin/supplier"]) {
@@ -444,8 +448,13 @@ test("Owner identity alone, matching local email and unrelated Google sessions d
     }
   }
   const ok=await challenge({sub:"google-owner",email:"OWNER@example.com"});
-  const signed=await api("/google",{...ok.body,admin:true},{...ok,env});
+  const signed=await api("/google",ok.body,{...ok,env});
   assert.equal((await api("",undefined,{...signed,env})).data.isAdmin,true);
+  for(const override of [{SHOP_ADMIN_GOOGLE_EMAIL:""},{SHOP_ADMIN_SITE_USER:"visitor-b"},{SHOP_ADMIN_EMAIL:"other@example.com"}]){
+    const opts={...signed,env:{...env,...override}};
+    assert.equal((await api("",undefined,opts)).data.isAdmin,false);
+    assert.equal((await api("/admin/products",undefined,opts)).status,403);
+  }
   await api("/logout",{},{...signed,env});
   assert.equal((await api("/admin/products",undefined,{...signed,env})).status,403);
 });
@@ -472,6 +481,33 @@ function roboticStub(t) {
   });
   return stub;
 }
+test("Local preview reloads the supplier key without changing the Google session",async t=>{
+  const dir=mkdtempSync(join(tmpdir(),"shop-preview-"));
+  const file=join(dir,".env.local");
+  t.after(()=>{unlinkSync(file); rmdirSync(dir);});
+  const config=previewConfig(file,{});
+  assert.equal(config.supplierKey(),undefined);
+  writeFileSync(file,"# ROBOTICVN_API_KEY=disabled\n");
+  const {api,owner}=await ownerFixture(t);
+  const session={...owner,env:{...owner.env,...localEnvironment(),get ROBOTICVN_API_KEY(){return config.supplierKey();}}};
+  const request=()=>api("/admin/supplier",undefined,session);
+  const provider=t.mock.method(globalThis,"fetch",async(url,options)=>{
+    assert.equal(new URL(url).origin,"https://api.roboticvn.com");
+    if(options.headers["x-api-key"]!=="valid-test-key") return new Response("private details",{status:401});
+    return Response.json({data:[{id:"a",title:"Plan"}],meta:{count:1}});
+  });
+  assert.deepEqual((await request()).data,{error:"supplier_config"});
+  assert.equal(provider.mock.calls.length,0);
+  writeFileSync(file,"ROBOTICVN_API_KEY=old-test-key\n");
+  assert.deepEqual((await request()).data,{error:"supplier_access"});
+  writeFileSync(file,'ROBOTICVN_API_KEY=" valid-test-key "\n');
+  assert.equal((await request()).data.count,1);
+  assert.equal(previewConfig(file,{ROBOTICVN_API_KEY:"from-shell"}).supplierKey(),"from-shell");
+  writeFileSync(file,"ROBOTICVN_API_KEY=\n");
+  assert.deepEqual((await request()).data,{error:"supplier_config"});
+  assert.equal(provider.mock.calls.length,2);
+  assert.equal((await api("",undefined,session)).data.isAdmin,true);
+});
 test("Supplier reads are allowlisted. Mapping is manual, honors variant quantity and keeps costs private",async t=>{
   const {api,owner}=await ownerFixture(t);
   const provider=roboticStub(t);
@@ -626,8 +662,11 @@ test("Operations require admin on every endpoint. Ban blocks existing carts and 
   for(const path of ["/cart","/orders","/wallet","/quote"]) assert.equal((await api(path,undefined,buyer)).data.error,"banned");
   assert.equal((await api("/password",{...buyerAccount,mode:"login"},{env})).data.error,"banned");
   assert.equal((await save("members",{action:"unban",id,reason:"Mở lại"})).status,200);
-  assert.equal((await save("members",{action:"role",role:"Admin",discount:0,id,reason:"Giao quyền"})).status,200);
-  assert.equal((await api("/admin/dashboard",undefined,buyer)).status,200);
+  assert.equal((await save("members",{action:"role",role:"Admin",discount:0,id,reason:"Giao quyền"})).status,403);
+  assert.equal((await save("members",{action:"role",role:"CTV",discount:5,id,reason:"Cộng tác viên"})).status,200);
+  assert.equal((await get("",buyer)).account.role,"CTV");
+  assert.equal((await api("/admin/dashboard",undefined,buyer)).status,403);
+  assert.deepEqual((await get("/admin/members?role=Admin")).rows.map(u=>u.id),[me]);
   assert.equal((await save("members",{action:"role",role:"User",discount:0,id,reason:"Thu hồi"})).status,200);
   assert.equal((await api("/admin/dashboard",undefined,buyer)).status,403);
 });
@@ -770,11 +809,15 @@ test("Admin HTML and APIs use the same permissions. A missing encryption key fai
   const page=async(user,path)=>built.fetch(new Request(origin+path,{headers:{
     "oai-authenticated-user-id":"visitor-a","oai-authenticated-user-email":"customer@example.com",cookie:user.cookie}}),{DB:db,...env});
   for(const path of ["/admin","/admin/","/admin.html","/admin.html#thanh-vien"]){
-    assert.notEqual((await page(buyer,path)).status,200);
+    for(const user of [{cookie:""},buyer]){
+      const redirect=await page(user,path);
+      assert.equal(redirect.status,302);
+      assert.equal(redirect.headers.get("location"),"/account.html");
+    }
     assert.equal((await page(owner,path)).status,200);
   }
-  await save("members",{id,action:"role",role:"Admin",discount:0,reason:"Thử"});
-  assert.equal((await page(buyer,"/admin.html")).status,200);
+  await save("members",{id,action:"role",role:"CTV",discount:0,reason:"Thử"});
+  assert.notEqual((await page(buyer,"/admin.html")).status,200);
   await save("members",{id,action:"ban",reason:"Thử"});
   assert.notEqual((await page(buyer,"/admin.html")).status,200);
   assert.equal((await api("/admin/members",undefined,buyer)).status,403);

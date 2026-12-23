@@ -6,7 +6,6 @@ import {adminHome, loginDestination} from "./account-routes.js";
 (() => {
   const byId = id => document.getElementById(id);
   const page = byId("account-page");
-  const adminMode=page && new URLSearchParams(location.search).has("admin");
   const auth = byId("tai-khoan");
   const orders = byId("don-hang");
   const form = byId("password-form");
@@ -45,7 +44,6 @@ import {adminHome, loginDestination} from "./account-routes.js";
 
   const messages = {
     banned:"Tài khoản bị khóa. Hãy liên hệ cửa hàng để được hỗ trợ.",
-    admin_google:"Tài khoản Google này chưa có quyền quản trị. Hãy chọn tài khoản quản trị của cửa hàng.",
     site_auth: "Phiên truy cập đã hết hạn. Hãy tải lại trang để tiếp tục.",
     unavailable: "Tài khoản Google này đã gắn với một tài khoản truy cập khác.",
     invalid_google: "Không xác minh được tài khoản Google. Vui lòng chọn lại tài khoản.",
@@ -184,13 +182,13 @@ import {adminHome, loginDestination} from "./account-routes.js";
     byId("google-retry").hidden=true;
     try {
       const [gis,challenge]=await Promise.all([loadGoogle(),api("/challenge",{})]);
-      if (current!==rendering || (signedIn && !adminMode)) return;
+      if (current!==rendering || signedIn) return;
       provider=gis;
       provider.initialize({
         client_id:challenge.clientId, nonce:challenge.nonce, ux_mode:"popup", auto_select:false,
         callback:({credential})=>{
-          if (current===rendering && (!signedIn || adminMode))
-            complete("/google",{credential,nonce:challenge.nonce,admin:!!adminMode});
+          if (current===rendering && !signedIn)
+            complete("/google",{credential,nonce:challenge.nonce});
         }
       });
       drawGoogle();
@@ -262,11 +260,11 @@ import {adminHome, loginDestination} from "./account-routes.js";
     try {
       await api(path,data);
       const {account,isAdmin}=await api();
-      if (!account || (adminMode && !isAdmin)) throw new Error("cookies");
+      if (!account) throw new Error("cookies");
       ++rendering;
       signedIn=true;
       clearPasswords();
-      location.replace(loginDestination(isAdmin,cart.homeAfterLogin(),adminMode ? location.hash : ""));
+      location.replace(loginDestination(isAdmin,cart.homeAfterLogin(),location.hash));
     } catch (error) {
       scene("failed");
       const detail=messages[error.message] || "Thằng Bán Xẻng chưa xử lý được yêu cầu. Vui lòng thử lại.";
@@ -288,33 +286,16 @@ import {adminHome, loginDestination} from "./account-routes.js";
   }
   async function refresh() {
     try {
-      const {account,isAdmin,isOwner,googleEnabled,banned,cart:summary}=await api();
+      const {account,isAdmin,googleEnabled,banned,cart:summary}=await api();
       links(account,isAdmin);
       cart.ready(summary);
       if (!page) return;
-      byId("admin-link").hidden=!isOwner&&!isAdmin;
+      byId("admin-link").hidden=!adminSession;
       if(banned)message(messages.banned);
-      byId("admin-link").href="/admin.html#tong-quan";
-      byId("admin-link").textContent=isAdmin?"Tổng quan quản trị ↗":"Đăng nhập quản trị";
       byId("checking").hidden=true;
-      if (adminMode) {
-        if (isAdmin) return location.replace(loginDestination(isAdmin,"/",location.hash));
-        auth.hidden=false;
-        register=false;
-        document.title="Đăng nhập quản trị — Thằng Bán Xẻng";
-        byId("login-title").textContent="Đăng nhập quản trị";
-        auth.querySelector(".auth-modes").hidden=true;
-        form.hidden=true;
-        auth.querySelector(".auth-divider").hidden=true;
-        byId("admin-help").hidden=false;
-        byId("google-area").hidden=!googleEnabled;
-        if (googleEnabled) setupGoogle();
-        else message(messages.google_disabled);
-        return;
-      }
       if (account) {
         if (location.hash==="#don-hang") showOrders(account);
-        else location.replace(loginDestination(isAdmin));
+        else location.replace(loginDestination(isAdmin,"/",location.hash));
         return;
       }
       auth.hidden=false;
@@ -375,9 +356,8 @@ import {adminHome, loginDestination} from "./account-routes.js";
       });
     }
     window.addEventListener("hashchange",()=>{
-      if (adminMode) return;
       if (signedIn && location.hash!=="#don-hang") {
-        location.replace(loginDestination(adminSession));
+        location.replace(loginDestination(adminSession,"/",location.hash));
         return;
       }
       selectMode(location.hash==="#dang-ky");

@@ -15,7 +15,17 @@ npm run dev
 
 Mở [localhost:8001](http://localhost:8001/). Bản chạy thử dùng dữ liệu trong bộ nhớ và khởi tạo lại khi khởi động máy chủ. Các bài kiểm thử dùng tài khoản và dữ liệu nhà cung cấp giả lập.
 
-Để thử đăng nhập quản trị và kết nối RoboticVN, sao chép `.env.example` thành `.env.local` rồi điền cấu hình riêng. Mở `/account.html?admin` trên origin đã đăng ký cho Google Client ID. Có thể chọn cổng khác bằng `npm run dev -- --port 8002`. Xem [prompt bàn giao](AI-HANDOFF.md) trước khi làm tiếp trên nhánh riêng.
+Sao chép `.env.example` thành `.env.local` rồi điền cấu hình riêng. Khách hàng và quản trị viên cùng đăng nhập tại `/account.html`. Đặt `GOOGLE_CLIENT_ID` và một địa chỉ `SHOP_ADMIN_GOOGLE_EMAIL`, sau đó dùng nút Google trên origin đã đăng ký. Chỉ phiên Google đã xác minh đúng email này của chủ trang mới mở được trang quản trị. Đăng ký bằng mật khẩu với cùng email chỉ tạo tài khoản khách. Mục Thành viên cho phép chọn User hoặc CTV.
+
+Chạy `npm run dev -- --port 8003` để dùng [localhost:8003](http://localhost:8003/account.html). Xem [prompt bàn giao](AI-HANDOFF.md) trước khi làm tiếp trên nhánh riêng.
+
+### Kết nối RoboticVN khi chạy thử
+
+Trên Windows, chạy `npm.cmd run roboticvn` tại thư mục gốc của dự án. Dán riêng giá trị khóa vào ô **Khóa API RoboticVN**, rồi bấm **Kiểm tra và lưu**. Cửa sổ che ký tự và chỉ lưu khóa khi đọc được danh mục từ RoboticVN. Nếu kiểm tra thất bại, khóa cũ được giữ nguyên.
+
+Khóa được lưu dạng văn bản trong `.env.local` ở thư mục gốc của bản đang chạy. Bạn cũng có thể sửa trực tiếp dòng `ROBOTICVN_API_KEY=` và bỏ dấu `#` ở đầu dòng nếu có. Giữ tệp này ngoài Git và không chia sẻ nội dung.
+
+Vào **Nhà cung cấp → Làm mới dữ liệu** để kiểm tra. Máy chủ đọc lại khóa khi kết nối, không cần khởi động lại hay xóa dữ liệu thử. Nếu đã đặt khóa trong môi trường khởi chạy, giá trị đó được ưu tiên trong suốt phiên.
 
 ## Sản phẩm và kho
 

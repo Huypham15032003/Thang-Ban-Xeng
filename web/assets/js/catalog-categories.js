@@ -83,6 +83,16 @@ export function extractSupplierCategory(item) {
 }
 
 const titleRules = [
+  ["Thử nghiệm", /^test\s+api$/i],
+  [
+    "AI & Công cụ",
+    /\b(?:muse\s+ai|veo\s*\d+|kiro|pixverse|dreamina|open\s*art|higgsfield|qwen|krea|artcraft|pippit|pollo\s+ai|akool|seedance|invideo)\b/i
+  ],
+  ["Thiết kế & Đồ họa", /\b(?:meitu|wink|artlist)\b/i],
+  ["Học tập", /\b(?:wordwall|cousera|hanzii)\b/i],
+  ["Mạng xã hội & Liên lạc", /\bvidiq\b/i],
+  ["Lưu trữ & Cloud", /\bsupabase\b/i],
+  ["Văn phòng & Năng suất", /\btrading\s+view\b/i],
   [
     "AI & Công cụ",
     /\b(?:chatgpt|openai|claude|anthropic|gemini|copilot|cursor|perplexity|midjourney|grok|poe|suno|runway|elevenlabs|leonardo|heygen|windsurf|deepseek|kimi|gamma|quillbot|grammarly|deepl|kling|hailuo|manus|notebooklm|character\.ai|notion\s+ai|ai\s+pro|ai\s+ultra|chatgpt\s+plus|gpt-?\d)\b/i

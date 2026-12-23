@@ -1,4 +1,5 @@
 dist/
+.local-shop/
 .env
 .env.*
 !.env.example
