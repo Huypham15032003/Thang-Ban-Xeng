@@ -329,3 +329,94 @@ button.progress-wrap {
 .shop-popup p{margin:18px 0;white-space:pre-wrap}
 .shop-popup button{padding:10px 22px;border-radius:24px;background:#bd3509;color:white;font-weight:700}
 .brand-link strong{font-size:20px;line-height:1.2;overflow-wrap:anywhere;color:var(--ink)}
+
+/* In-flow Zalo chat buttons keep support accessible without covering buy actions or floating layers. */
+.zalo-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1.5px solid #0058d6;
+  border-radius: 28px;
+  background: #ffffff;
+  color: #0052cc;
+  font: 750 15px/1.35 var(--font-primary);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .16s, border-color .16s, color .16s;
+}
+.zalo-link svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.zalo-link:hover {
+  background: #eef5ff;
+  border-color: #0044ad;
+  color: #003d99;
+  text-decoration: none;
+}
+.zalo-link:active { background: #dceaff; }
+.zalo-link:focus-visible {
+  outline: 3px solid #141722;
+  outline-offset: 3px;
+}
+.zalo-link--solid {
+  background: #0058d6;
+  border-color: #0058d6;
+  color: #ffffff;
+}
+.zalo-link--solid:hover, .zalo-link--solid:focus-visible {
+  background: #0044ad;
+  border-color: #0044ad;
+  color: #ffffff;
+}
+.zalo-link--solid:active { background: #003891; border-color: #003891; }
+.product-zalo-row { margin-top: 12px; }
+.zalo-link--product {
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 18px;
+  font-size: 16px;
+}
+.footer-brand .zalo-link { margin-top: 16px; }
+.rts-car-list-wrapper .rts-btn-wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 14px;
+}
+.rts-car-list-wrapper .rts-btn-wrapper .zalo-link { min-height: 48px; }
+.zalo-support-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  margin-top: 36px;
+  padding: 20px 24px;
+  background: #f4f8ff;
+  border: 1px solid #d5e4ff;
+  border-radius: 16px;
+}
+.zalo-support-copy strong {
+  display: block;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.zalo-support-copy p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.checkout-zalo { margin-top: 28px; }
+@media (max-width: 575px) {
+  .zalo-support-bar { padding: 16px 18px; }
+  .zalo-support-bar .zalo-link { width: 100%; }
+}
