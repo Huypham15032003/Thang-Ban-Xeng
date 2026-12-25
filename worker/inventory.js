@@ -16,6 +16,23 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
   const refreshConcurrency=4;
   // Cost shares the stock snapshot and its expiry. Never put it in the public catalog or cart.
   const cacheVariant=v=>({quantity:v.available_quantity,available:v.in_stock,costVnd:v.costVnd,title:v.title});
+  function stockCache(value) {
+    if (typeof value!=="string" || !value.trim()) return null;
+    try {
+      const parsed=JSON.parse(value);
+      return parsed && typeof parsed==="object" && !Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  function validStockCache(row) {
+    const raw=stockCache(row?.amounts);
+    if (!raw) return false;
+    if (!row?.variant_id || !Object.hasOwn(raw,row.variant_id)) return true;
+    const entry=raw[row.variant_id];
+    return !!entry && typeof entry==="object" && !Array.isArray(entry) &&
+      Number.isSafeInteger(entry.quantity) && entry.quantity>=0 && typeof entry.available==="boolean";
+  }
   async function budgetStatus() {
     const time=now();
     await sql("DELETE FROM shop_supplier_requests WHERE requested<=?",time-61).run();
@@ -105,9 +122,12 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
   const localKey=(id,months)=>id+"|"+months;
   // Keep the original product/term pair as the permanent stock key. A plan
   // can be regrouped or renamed without changing existing orders or carts.
-  async function listingRows(){
-    const snapshot=await readShop?.();
-    if(snapshot?.listings) return snapshot.listings.map(row=>({...row}));
+  async function listingRows(snapshot){
+    if(snapshot===undefined && readShop) snapshot=await readShop();
+    if(snapshot?.listings!==undefined){
+      if(!Array.isArray(snapshot.listings)) fail("store_unavailable",503);
+      return snapshot.listings.map(row=>({...row}));
+    }
     const {results}=await sql("SELECT * FROM shop_products ORDER BY rowid DESC").all();
     if(!readShop) return results;
     const book=await currentPrices(sql);
@@ -121,10 +141,13 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     }
     for(const row of results) if(!Object.hasOwn(catalog,row.product_id))
       plans.push({...row,groupId:row.product_id,planName:"Tiêu chuẩn",category:rowCategory(row)});
+    // Optional local preview bootstrap. Saved shop listings always take priority.
+    if (!results.length && Array.isArray(env.previewListings))
+      plans.push(...env.previewListings.map(row=>({...row})));
     return plans;
   }
-  async function rows(){
-    const records=await listingRows();
+  async function rows(snapshot){
+    const records=await listingRows(snapshot);
     if(records.some(r=>r.supplier_id)){
       const cached=(await sql("SELECT supplier_id,amounts,updated FROM shop_stock_cache").all()).results;
       const lookup=new Map(cached.map(row=>[row.supplier_id,row]));
@@ -134,8 +157,14 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
   }
   function currentVariant(row,ttl=cartCacheTtl) {
     if(!row?.supplier_id || row.stale || !(row.updated>now()-ttl)) return null;
-    const raw=JSON.parse(row.amounts||"{}");
-    return Object.hasOwn(raw,row.variant_id)?raw[row.variant_id]:null;
+    const raw=stockCache(row.amounts);
+    if(!raw || !Object.hasOwn(raw,row.variant_id)) return null;
+    const entry=raw[row.variant_id];
+    if(!entry || typeof entry!=="object" || Array.isArray(entry) ||
+       !Number.isSafeInteger(entry.quantity) || entry.quantity<0 || typeof entry.available!=="boolean") return null;
+    return {quantity:entry.quantity,available:entry.available,
+      costVnd:Number.isSafeInteger(entry.costVnd)&&entry.costVnd>0?entry.costVnd:null,
+      title:typeof entry.title==="string"?entry.title:""};
   }
   function stockOf(row,counts,entry=currentVariant(row)) {
     const linked=!!row?.supplier_id;
@@ -148,16 +177,17 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     return {quantity,local,remote,available:quantity>0,updated:row.updated};
   }
   // Refresh on demand with bounded concurrency and caps so rendering large imported catalogs never bursts upstream.
-  async function refresh(records,force=false,{ttl=cartCacheTtl,maxItems=Infinity,timeBudgetMs=8500,requireVerified=false}={}) {
+  async function refresh(records,force=false,{ttl=cartCacheTtl,maxItems=Infinity,timeBudgetMs=8500,requireVerified=false,displayOrder=false}={}) {
     const cutoff=now()-ttl;
     const oldest=new Map();
     for (const r of records) {
       if (!r.supplier_id) continue;
-      if (!force && r.updated && r.updated>cutoff) continue;
+      if (!force && r.updated && r.updated>cutoff && validStockCache(r)) continue;
       const ts=r.updated||0;
       if (!oldest.has(r.supplier_id) || ts<oldest.get(r.supplier_id)) oldest.set(r.supplier_id,ts);
     }
-    const allIds=[...oldest.entries()].sort((a,b)=>a[1]-b[1]).map(([id])=>id);
+    const allIds=[...oldest.keys()];
+    if(!displayOrder) allIds.sort((a,b)=>oldest.get(a)-oldest.get(b));
     if (!allIds.length) return {pending:0,rateLimited:false};
     const targetIds=allIds.slice(0,maxItems);
     const synced=new Map();
@@ -200,8 +230,9 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     }
     return {pending:Math.max(0,allIds.length-synced.size),rateLimited};
   }
-  async function products(force=false,publicOnly=false) {
-    const records=await rows();
+  async function products(force=false,publicOnly=false,groups=[],cachedOnly=false) {
+    const snapshot=readShop?await readShop():undefined;
+    const records=await rows(snapshot);
     const counts=await localStock?.();
     if(!readShop){
       const book=await currentPrices(sql);
@@ -212,9 +243,11 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
       }
       records.sort((a,b)=>Number(Object.hasOwn(catalog,b.product_id))-Number(Object.hasOwn(catalog,a.product_id)));
     }
-    const shown=records.filter(row=>!publicOnly || row.visible);
-    const syncInfo=await refresh(shown,force,{
+    const shown=records.filter(row=>!publicOnly || (row.visible && !row.deleted &&
+      (!groups.length || groups.includes(row.groupId || row.product_id))));
+    const syncInfo=cachedOnly?{pending:0,rateLimited:false}:await refresh(shown,force,{
       ttl:displayCacheTtl,
+      displayOrder:publicOnly,
       maxItems:force?25:8,
       timeBudgetMs:force?8500:4000
     });
@@ -223,14 +256,15 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
       const variant=currentVariant(row,displayCacheTtl);
       const {quantity,local,remote,available,updated}=stockOf(row,counts,variant);
       const item={productId,months,name,price,planName,groupId,category:rowCategory(row),
-        builtin:Object.hasOwn(catalog,productId),description:row.description||"",visible:!!row.visible,quantity,available};
+        builtin:Object.hasOwn(catalog,productId),description:row.description||"",visible:!!row.visible,
+        deleted:!!row.deleted,quantity,available};
       if(!publicOnly) Object.assign(item,{revision:row.revision,local,remote,updated,supplierOnly:!!row.supplierOnly,source:row.supplier_id ? {
         productId:row.supplier_id,variantId:row.variant_id,title:row.supplier_title,
         variantTitle:variant?.title||row.variant_title,costVnd:variant?.costVnd??null
       }:null,issue:row.issue});
       return item;
     });
-    return publicOnly?{items}:{items,version:(await readShop?.())?.catalogVersion||0,
+    return publicOnly?{items}:{items,version:snapshot?.catalogVersion||0,
       refreshPending:syncInfo.pending,rateLimited:syncInfo.rateLimited};
   }
   async function fetchSupplierImportBatch(body={}) {
@@ -485,6 +519,43 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
       return normalizeCategory(v) || defaultCategory;
     };
     const same=(a,b)=>a.toLocaleLowerCase("vi")===b.toLocaleLowerCase("vi");
+    const groupAction=body.action;
+    if(["visibility","archive","restore"].includes(groupAction)){
+      if(typeof body.groupId!=="string" || !body.groupId.trim()) fail("invalid_plan");
+      const group=records.filter(row=>row.groupId===body.groupId);
+      if(!group.length) fail("invalid_plan");
+      const title=group[0].name;
+      if(groupAction==="visibility"){
+        if(typeof body.visible!=="boolean") fail("product_invalid");
+        for(const row of group){
+          if(body.visible){
+            if(!row.deleted && row.visibilityBeforeHide!==undefined)
+              row.visible=Number(row.visibilityBeforeHide)!==0;
+            delete row.visibilityBeforeHide;
+          }else{
+            if(!row.deleted && row.visibilityBeforeHide===undefined)
+              row.visibilityBeforeHide=Number(row.visible)!==0;
+            row.visible=0;
+          }
+        }
+        return {records,target:title,note:(body.visible?"Hiện lại":"Ẩn")+" sản phẩm "+title,groupId:body.groupId};
+      }
+      if(groupAction==="archive"){
+        for(const row of group){
+          if(!row.deleted && row.archiveVisible===undefined) row.archiveVisible=Number(row.visible)!==0;
+          row.deleted=1;
+          row.visible=0;
+        }
+        return {records,target:title,note:"Đã xóa khỏi cửa hàng "+title+" (lưu trữ an toàn)",groupId:body.groupId};
+      }
+      for(const row of group){
+        const wasVisible=row.archiveVisible===undefined?true:!!row.archiveVisible;
+        row.deleted=0;
+        row.visible=Number(wasVisible);
+        delete row.archiveVisible;
+      }
+      return {records,target:title,note:"Khôi phục sản phẩm "+title,groupId:body.groupId};
+    }
     if(body.action==="rename"){
       const group=records.filter(r=>r.groupId===body.groupId);
       if(!group.length) fail("invalid_plan");
@@ -513,7 +584,9 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     const price=body.price??old?.price,visible=body.visible??!!old?.visible;
     if(!Number.isSafeInteger(price)||price<1||price>9999999999||typeof visible!=="boolean") fail("product_invalid");
     const row={product_id:productId,months,groupId,name,description,category,planName,price,visible:Number(visible),
-      revision:(old?.revision||0)+1,...(old?.supplierGroupId&&{supplierGroupId:old.supplierGroupId})};
+      revision:(old?.revision||0)+1,...(old?.supplierGroupId&&{supplierGroupId:old.supplierGroupId}),
+      ...(old?.deleted&&{deleted:1}),...(old?.archiveVisible!==undefined&&{archiveVisible:old.archiveVisible}),
+      ...(old?.visibilityBeforeHide!==undefined&&{visibilityBeforeHide:old.visibilityBeforeHide})};
     const link=body.source===undefined && old?.supplier_id?{productId:old.supplier_id,variantId:old.variant_id}:body.source;
     if(link!=null){
       if(!validId(link.productId)||!validId(link.variantId)) fail("invalid_source");
@@ -604,5 +677,6 @@ export function inventory({env,sql,now,fail,catalog,currentPrices,localStock,rea
     }
     return {resolve,version:records.reduce((total,r)=>total+r.revision,0)};
   }
-  return {products,editPlans,fetchSupplierImportBatch,mergeSupplierImport,listingRows,publicCatalog:()=>products(false,true),supplier,save,cartState};
+  return {products,editPlans,fetchSupplierImportBatch,mergeSupplierImport,listingRows,
+    cachedProducts:()=>products(false,false,[],true),publicCatalog:groups=>products(false,true,groups),supplier,save,cartState};
 }

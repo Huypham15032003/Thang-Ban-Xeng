@@ -1,5 +1,6 @@
 import {api,node,money} from "./orders.js";
 import {openImport} from "./operations.js";
+import {imageFor} from "./product-art.js";
 import {comparePrice,defaultMarkup,readPrice,suggestPlan} from "./plan-suggestions.js";
 import {classifySupplierProduct,defaultCategory,knownCategories} from "./catalog-categories.js";
 
@@ -103,6 +104,17 @@ function action(label,run,extra=""){
   el.type="button";el.onclick=run;
   return el;
 }
+async function changeProductState(product,actionName,visible){
+  const label=actionName==="archive"?"xóa khỏi cửa hàng":actionName==="restore"?"khôi phục":visible?"hiện lại":"ẩn";
+  if(actionName==="archive" && !window.confirm(`Xóa sản phẩm “${product.name}” khỏi cửa hàng? Dữ liệu sẽ được lưu trữ để không ảnh hưởng đơn hàng cũ.`)) return;
+  try{
+    const body={version,action:actionName,groupId:product.groupId};
+    if(actionName==="visibility")body.visible=visible;
+    await api("/admin/products",body);
+    success=`Đã ${label} sản phẩm ${product.name}.`;
+    await loadProducts();
+  }catch(err){ notice(errorText(err)); }
+}
 function cell(label,value,cls=""){
   const td=node("td",undefined,cls);td.dataset.label=label;
   td.append(value);return td;
@@ -143,8 +155,10 @@ function planTable(plans){
   }
   return table;
 }
+const expandedProducts=new Set();
 function showProducts(){
   const list=get("product-list"),groups=new Map();
+  const visibleGroups=new Set(products.filter(plan=>plan.visible&&!plan.deleted).map(plan=>plan.groupId));
   const filter=get("product-filter").value;
   const category=productCategoryFilter.value;
   const query=get("product-search").value;
@@ -153,6 +167,8 @@ function showProducts(){
     const itemCategory=p.category||defaultCategory;
     if(category && itemCategory!==category) continue;
     if(query && !matches([displayName(p),itemCategory,p.source?.title,p.source?.variantTitle].join(" "),query)) continue;
+    if(filter==="deleted"?!p.deleted:p.deleted) continue;
+    if(filter==="unchecked"&&(!p.visible||p.quantity!==null))continue;
     if(filter==="hidden"&&p.visible||filter==="live"&&(!p.visible||!p.available)||filter==="empty"&&(!p.visible||p.quantity!==0)) continue;
     if(!groups.has(p.groupId))groups.set(p.groupId,[]);
     groups.get(p.groupId).push(p);count++;
@@ -163,20 +179,52 @@ function showProducts(){
     const p=plans[0], group=node("section",undefined,"card plan-group");
     const head=node("div",undefined,"plan-head"), heading=node("div",undefined,"group-heading");
     const img=node("img");
-    img.src=p.groupId==="creative-cloud"?"assets/images/adobe/creative-cloud-icon.webp":"assets/images/icon/account-product.svg";
-    img.width=40;img.height=40;img.alt="";
+    img.src=imageFor(p.name,p.groupId);
+    img.loading="lazy";img.width=48;img.height=48;img.alt="";
     const text=node("div");
     const titleRow=node("div",undefined,"group-title-row");
     const h=node("h2",p.name,"card-title");
     h.id="product-"+p.groupId;group.setAttribute("aria-labelledby",h.id);
     titleRow.append(h,node("span",p.category||defaultCategory,"category-badge"));
+    if(plans.every(plan=>plan.deleted)) titleRow.append(node("span","Đã lưu trữ","plan-paused"));
     text.append(titleRow);
-    if(p.description)text.append(node("p",p.description,"group-description"));
+    const selling=plans.filter(plan=>plan.visible);
+    const unknown=selling.filter(plan=>plan.quantity==null).length;
+    const total=selling.reduce((sum,plan)=>sum+(plan.quantity||0),0);
+    const minimum=Math.min(...plans.map(plan=>plan.price));
+    const availability=!selling.length?"Đang ẩn":unknown?"Chưa rõ tồn của "+unknown+" gói":total?"Còn "+total:"Hết hàng";
+    text.append(node("p",plans.length+" gói · Từ "+money(minimum)+" · "+availability,"group-meta"));
     heading.append(img,text);
     const tools=node("div",undefined,"plan-actions");
-    tools.append(action("Sửa sản phẩm",()=>openEditor({rename:p})),action("＋ Thêm gói",()=>openEditor({parent:p}),"btn-dark"));
+    const deleted=plans.every(plan=>plan.deleted);
+    const hidden=!deleted && !visibleGroups.has(p.groupId);
+    const details=node("div",undefined,"product-plans");
+    details.id="plans-"+p.groupId;
+    function expand(open){
+      details.hidden=!open;
+      toggle.textContent=open?"Thu gọn":"Xem gói";
+      toggle.setAttribute("aria-expanded",String(open));
+      if(open&&!details.childElementCount){
+        if(p.description)details.append(node("p",p.description,"group-description"));
+        if(!deleted)details.append(planTable(plans));
+      }
+    }
+    const toggle=action("Xem gói",()=>{
+      if(details.hidden)expandedProducts.add(p.groupId);
+      else expandedProducts.delete(p.groupId);
+      expand(details.hidden);
+    },"btn-sm view-plans");
+    toggle.setAttribute("aria-controls",details.id);
+    toggle.setAttribute("aria-describedby",h.id);
+    expand(!deleted&&(expandedProducts.has(p.groupId)||groups.size===1));
+    if(!deleted)tools.append(toggle,action("Thêm gói",()=>openEditor({parent:p}),"btn-sm"),action("Sửa",()=>openEditor({rename:p}),"btn-sm"));
+    if(deleted)tools.append(action("Khôi phục",()=>changeProductState(p,"restore")));
+    else{
+      tools.append(action(hidden?"Hiện":"Ẩn",()=>changeProductState(p,"visibility",hidden),"btn-sm"));
+      tools.append(action("Xóa",()=>changeProductState(p,"archive"),"btn-outline-danger btn-sm"));
+    }
     head.append(heading,tools);
-    group.append(head,planTable(plans));
+    group.append(head,details);
     frag.append(group);
   }
   if(!count) frag.append(node("p","Không có gói nào phù hợp.","card p-4 text-secondary"));

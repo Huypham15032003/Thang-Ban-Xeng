@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
+import {createHmac} from "node:crypto";
 import {mkdtempSync,unlinkSync,rmdirSync,writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -651,9 +652,128 @@ async function operationFixture(t){
   }
   return {api,db,owner,buyer,get,save,id,env,buyerAccount,place};
 }
+
+test("Preview merges .env below .env.local and shell variables without changing supplier reload",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"vietqr-")),file=join(dir,".env.local"),defaults=join(dir,".env");
+  writeFileSync(defaults,"VIETQR_ACCOUNT_NO=00123\nVIETQR_BANK_ID=default\nSEPAY_GATEWAY=default");
+  writeFileSync(file,"VIETQR_BANK_ID=local\nSEPAY_GATEWAY=local");
+  t.after(()=>{unlinkSync(file);unlinkSync(defaults);rmdirSync(dir);});
+  const config=previewConfig(file,{SEPAY_GATEWAY:"shell"});
+  assert.equal(config.payment.VIETQR_ACCOUNT_NO,"00123");
+  assert.equal(config.payment.VIETQR_BANK_ID,"local");
+  assert.equal(config.payment.SEPAY_GATEWAY,"shell");
+});
+
+async function transferFixture(t){
+  const setup=await operationFixture(t);
+  const {save,env,db}=setup;
+  const secret=crypto.randomUUID();
+  Object.assign(env,{VIETQR_ENABLED:"true",VIETQR_BANK_ID:"VCB",VIETQR_ACCOUNT_NO:"00123456",
+    VIETQR_ACCOUNT_NAME:"NGUYEN VAN A",SEPAY_GATEWAY:"Vietcombank",SEPAY_WEBHOOK_SECRET:secret});
+  await save("inventory",{sku:"creative-cloud|1",lines:"qr-a|test\nqr-b|test\nqr-c|test"});
+  await save("settings",{action:"voucher",code:"QRTEST",kind:"fixed",minimum:1,limit:3,expiry:"2099-10-10",value:346000,enabled:true});
+  const send=(content,overrides={},options={})=>{
+    const event={id:54001,transferType:"in",accountNumber:"00123456",gateway:"Vietcombank",transferAmount:3000,content,...overrides};
+    const raw=JSON.stringify(event,null,2);
+    const timestamp=Math.floor(Date.now()/1000)+(options.age||0);
+    const signature=createHmac("sha256",options.key??secret).update(timestamp+"."+raw).digest("hex");
+    const headers={"Content-Type":"application/json; charset=utf-8","X-SePay-Timestamp":String(timestamp)};
+    if(!options.unsigned) headers["X-SePay-Signature"]="sha256="+signature;
+    return worker.fetch(new Request(origin+"/api/webhooks/sepay",{method:"POST",headers,body:options.body??raw}),{...env,DB:db});
+  };
+  return {...setup,send};
+}
+
+test("SePay verifies the raw signed body, timestamp, unique memo, beneficiary and sufficient VND before settlement",async t=>{
+  const {api,buyer,owner,get,save,env,place,send}=await transferFixture(t);
+  const id=await place("QRTEST",3000);
+  assert.match(id,/^DH\d{14}$/);
+  const path="/orders?order="+id;
+  const status=async()=>(await get(path+"&statusOnly=1",buyer)).order;
+  assert.equal((await api(path+"&statusOnly=1",undefined,owner)).status,404);
+  assert.equal((await api(path,undefined,{env})).status,401);
+  const order=(await get(path,buyer)).order;
+  assert.equal(order.bank.accountNo,"00123456");
+  assert.equal(order.paymentStatus,"PENDING");
+  assert.equal(order.total,3000);
+  assert.equal((await status()).bank,undefined);
+  assert.equal((await save("orders",{id,action:"paid",from:"pending"})).status,409);
+  const before=(await get("/admin/settings")).version;
+  for(const opt of [{key:"incorrect"},{unsigned:true},{age:-305},{age:305},{body:"{}"}])
+    assert.equal((await send(id,{},opt)).status,401);
+  assert.equal((await send(id,{},{body:"x".repeat(17000)})).status,413);
+  for(const fields of [{id:null},{transferType:"out"},{accountNumber:"123456"},{gateway:"OtherBank"},
+    {currency:"USD"},{transferAmount:2999},{transferAmount:"3000"},{transferAmount:3000.9},
+    {code:"DH12345678998765"},{content:""},{content:"X"+id},{content:id+"9"},{content:id+" DH12345678998765"}])
+    assert.deepEqual(await (await send(id,fields)).json(),{success:true});
+  assert.equal((await status()).paymentStatus,"PENDING");
+  assert.equal((await get("/admin/settings")).version,before);
+  const memo="FT123. "+id.toLowerCase()+" - chuyen tien";
+  const results=await Promise.all([send(memo,{code:id}),send(memo,{code:id})]);
+  assert.ok(results.some(r=>r.status===200));
+  assert.ok(results.every(r=>[200,409].includes(r.status)));
+  assert.deepEqual(await (await send(memo)).json(),{success:true});
+  assert.equal((await send(id,{id:54002})).status,200);
+  assert.equal((await get("/admin/settings")).version,before+1);
+  const paid=await status();
+  assert.equal(paid.status,"paid");
+  assert.equal(paid.paymentStatus,"PAID");
+  assert.equal(paid.bank,undefined);
+  assert.equal(paid.sepay,undefined);
+  for(const response of [order,paid,await get("/admin/settings"),await get("/admin/logs"),await get("/admin/orders")])
+    assert.ok(!JSON.stringify(response).includes(env.SEPAY_WEBHOOK_SECRET));
+  assert.equal((await get("/admin/dashboard")).kpi.sales,3000);
+  assert.equal((await save("orders",{id,action:"refund",from:"paid",reason:"test"})).status,409);
+  assert.equal((await save("orders",{id,action:"deliver",from:"paid"})).status,200);
+  assert.equal((await status()).paymentStatus,"PAID");
+  assert.equal((await status()).status,"completed");
+});
+
+test("Reused SePay IDs, late transfers, disabled config and conflicting writes cannot falsely pay another order",async t=>{
+  const {get,buyer,save,place,send,env}=await transferFixture(t);
+  const first=await place("QRTEST",3000),second=await place("QRTEST",3000);
+  assert.notEqual(first,second);
+  const read=async id=>(await get("/orders?order="+id,buyer)).order;
+  const put=env.BUCKET.put;
+  env.BUCKET.put=async()=>null;
+  assert.equal((await send(first)).status,409);
+  env.BUCKET.put=put;
+  assert.equal((await read(first)).status,"pending");
+  assert.equal((await send(first,{transferAmount:5000,code:null})).status,200);
+  assert.equal((await read(first)).status,"paid");
+  await send(second);
+  assert.equal((await read(second)).status,"pending");
+  env.VIETQR_ACCOUNT_NO="99999999";
+  assert.equal((await read(second)).canTransfer,false);
+  await send(second,{accountNumber:"99999999",id:54005});
+  assert.equal((await read(second)).status,"pending");
+  await save("orders",{id:second,action:"cancelled",from:"pending"});
+  await send(second,{id:54003});
+  assert.equal((await read(second)).status,"cancelled");
+  env.VIETQR_ENABLED="false";
+  assert.equal((await send(second)).status,503);
+});
+
+test("Incomplete bank configuration preserves cart. Free orders bypass bank collection",async t=>{
+  const {api,buyer,save,id,buyerAccount,env}=await transferFixture(t);
+  const cart=(await api("/cart",{action:"add",productId:"creative-cloud",months:1,scope:id},buyer)).data;
+  const form={requestId:crypto.randomUUID(),recipient:buyerAccount.email,scope:id,quote:JSON.stringify(cart.items),total:349000};
+  env.SEPAY_WEBHOOK_SECRET="";
+  assert.equal((await api("/quote",form,buyer)).data.transferMode,"unavailable");
+  assert.equal((await api("/orders",form,buyer)).status,503);
+  assert.equal((await api("/cart",undefined,buyer)).data.count,1);
+  env.SEPAY_WEBHOOK_SECRET=crypto.randomUUID();
+  assert.equal((await api("/orders",{...form,total:3000},buyer)).status,409);
+  await save("settings",{action:"voucher",code:"FREE",kind:"percent",minimum:1,limit:1,expiry:"2099-10-10",value:100,enabled:true});
+  const {order}=(await api("/orders",{...form,total:0,code:"FREE"},buyer)).data;
+  assert.equal(order.status,"paid");
+  assert.equal(order.mode,"voucher");
+  assert.equal(order.bank,undefined);
+});
+
 test("Operations require admin on every endpoint. Ban blocks existing carts and sign-in, unban and role changes work",async t=>{
   const {api,get,save,id,buyer,env,buyerAccount}=await operationFixture(t);
-  for(const path of ["dashboard","orders","inventory","members","settings","logs","search","reveal"]){
+  for(const path of ["dashboard","orders","inventory","members","settings","logs","search","reveal","wallet"]){
     for(const body of [undefined,{}]) assert.equal((await api("/admin/"+path,body,buyer)).status,403);
   }
   const me=(await get("/admin/members")).self;
@@ -687,6 +807,112 @@ test("Wallet conditional writes commit once, include their audit record, and nev
   assert.equal(report.kpi.deposit,120000);assert.equal(report.series.length,30);
   assert.equal(report.series.at(-1).deposit,120000);
   assert.ok(!Buffer.from(await (await env.BUCKET.get()).arrayBuffer()).includes(Buffer.from("Nạp thử")));
+});
+test("A top-up follows the authenticated payer and can only be credited once by the admin",async t=>{
+  const {api,id,buyer,get,save,env}=await operationFixture(t);
+  const other={...await api("/password",{mode:"register",email:"second@example.test",password:crypto.randomUUID()},{env}),env};
+  const second=(await get("",other)).cart.scope;
+  const request={action:"request",scope:id,userId:second,amount:80000,requestId:crypto.randomUUID()};
+  assert.equal((await api("/wallet",request,{env})).status,401);
+  assert.equal((await api("/wallet",request,other)).data.error,"account_changed");
+  assert.equal((await api("/wallet",{...request,action:"approve"},buyer)).data.error,"invalid_action");
+  for(const amount of [0,-1,"50000",9.5,1e12,null])
+    assert.equal((await api("/wallet",{...request,amount},buyer)).data.error,"amount");
+  const first=(await api("/wallet",request,buyer)).data;
+  assert.equal(first.balance,0);
+  assert.equal(first.topups[0].status,"pending");
+  assert.equal(first.topups[0].userId,undefined);
+  const code=first.topups[0].id;
+  assert.deepEqual((await api("/wallet",request,buyer)).data,first);
+  assert.equal((await api("/wallet",{...request,requestId:crypto.randomUUID()},buyer)).data.error,"topup_pending");
+  assert.equal((await api("/wallet",{scope:second,action:"cancel",id:code},other)).data.error,"topup_changed");
+  assert.equal((await save("members",{action:"deposit",id,amount:80000,reason:"đã nạp"})).data.error,"topup_pending");
+  const admin=await get("/admin/wallet?status=pending&q="+code);
+  assert.equal(admin.count,1);
+  assert.equal(admin.rows[0].userId,id);
+  assert.equal(admin.totals.pendingAmount,80000);
+  assert.equal((await get("/admin/dashboard")).queue.topups,1);
+  const approval={action:"approve",id:code,userId:id,amount:80000};
+  for(const changes of [{amount:80001},{userId:second}]){
+    assert.equal((await save("wallet",{...approval,...changes})).data.error,"topup_changed");
+  }
+  const results=await Promise.all([save("wallet",approval,admin.version),save("wallet",approval,admin.version)]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await save("wallet",approval)).status,409);
+  assert.equal((await api("/wallet",request,buyer)).data.topups.length,1);
+  const data=await get("/wallet",buyer);
+  assert.equal(data.balance,80000);
+  assert.equal(data.deposit,80000);
+  assert.equal(data.history.length,1);
+  assert.equal(data.history[0].reference,code);
+  assert.equal(data.history[0].actor,undefined);
+  assert.equal(data.topups[0].status,"approved");
+  assert.equal((await get("/admin/wallet?section=history&status=deposit&q=shopper")).rows[0].balance,80000);
+  assert.equal((await get("/admin/wallet?section=balances&q=shopper")).rows[0].balance,80000);
+  assert.equal((await get("/admin/dashboard")).kpi.deposit,80000);
+  assert.equal((await get("/admin/logs")).rows[0].action,"topup_approved");
+  const isolated=await get("/wallet?scope="+id,other);
+  assert.deepEqual([isolated.balance,isolated.topups.length,isolated.history.length],[0,0,0]);
+});
+test("A password account and Google account sharing an email keep distinct wallets",async t=>{
+  const {api,owner,env,get,save}=await operationFixture(t);
+  const credentials={mode:"register",email:ownerEnv.SHOP_ADMIN_GOOGLE_EMAIL,password:crypto.randomUUID()};
+  const second={...await api("/password",credentials,{env}),env};
+  const ownerScope=(await get("",owner)).cart.scope;
+  const scope=(await get("",second)).cart.scope;
+  assert.notEqual(scope,ownerScope);
+  const request={action:"request",scope,amount:40000,requestId:crypto.randomUUID()};
+  const entry=(await api("/wallet",request,second)).data.topups[0];
+  assert.equal((await get("/admin/wallet")).rows[0].provider,"password");
+  assert.equal((await api("/admin/wallet",{action:"approve",id:entry.id},second)).status,403);
+  const approve={action:"approve",id:entry.id,amount:40000,userId:scope};
+  assert.equal((await save("wallet",approve)).status,200);
+  assert.equal((await get("/wallet",owner)).balance,0);
+  assert.equal((await get("/wallet",second)).balance,40000);
+  await api("/logout",{},second);
+  assert.equal((await api("/wallet",undefined,second)).status,401);
+  const loggedIn={...await api("/password",{...credentials,mode:"login"},{env}),env};
+  assert.equal((await get("/wallet",loggedIn)).balance,40000);
+  assert.equal((await get("/wallet",owner)).history.length,0);
+});
+test("Concurrent review and cancellation can only settle the same request once",async t=>{
+  const {api,id,buyer,get,save}=await operationFixture(t);
+  const request={action:"request",scope:id,amount:10000,requestId:crypto.randomUUID()};
+  const entry=(await api("/wallet",request,buyer)).data.topups[0];
+  const version=(await get("/admin/wallet")).version;
+  const [approval,cancel]=await Promise.all([
+    save("wallet",{action:"approve",id:entry.id,userId:id,amount:entry.amount},version),
+    api("/wallet",{action:"cancel",scope:id,id:entry.id},buyer)
+  ]);
+  assert.deepEqual([approval.status,cancel.status].sort(),[200,409]);
+  const after=await get("/wallet",buyer);
+  const credited=approval.status===200;
+  assert.equal(after.topups[0].status,credited?"approved":"cancelled");
+  assert.equal(after.balance,credited?10000:0);
+  assert.equal(after.deposit,after.balance);
+  assert.equal(after.history.length,credited?1:0);
+});
+test("Cancelled, rejected and blocked deposits do not change the ledger",async t=>{
+  const {api,id,buyer,get,save}=await operationFixture(t);
+  const create=async()=>(await api("/wallet",{action:"request",scope:id,amount:123,requestId:crypto.randomUUID()},buyer)).data.topups[0];
+  const first=await create();
+  const version=(await get("/admin/wallet")).version;
+  const approval={action:"approve",id:first.id,userId:id,amount:123};
+  assert.equal((await api("/wallet",{action:"cancel",scope:id,id:first.id},buyer)).status,200);
+  assert.equal((await save("wallet",approval,version)).data.error,"write_conflict");
+  assert.equal((await save("wallet",approval)).data.error,"topup_changed");
+  const next=await create();
+  const reject={action:"reject",id:next.id,reason:"Sai thông tin"};
+  assert.equal((await save("wallet",{...reject,reason:" "})).status,400);
+  await save("members",{action:"ban",id,reason:"Kiểm tra"});
+  assert.equal((await save("wallet",{...approval,id:next.id})).data.error,"banned");
+  assert.equal((await save("wallet",reject)).status,200);
+  await save("members",{action:"unban",id,reason:"Kiểm tra"});
+  assert.equal((await save("wallet",{...approval,id:next.id})).status,409);
+  const data=await get("/wallet",buyer);
+  assert.deepEqual(data.topups.map(r=>r.status),["rejected","cancelled"]);
+  assert.equal(data.topups[0].reason,reject.reason);
+  assert.deepEqual([data.balance,data.deposit,data.history.length],[0,0,0]);
 });
 test("Atomic delivery, no replacement without stock, one live account per assignment and one refund per order",async t=>{
   const {save,place,get,api,owner,buyer}=await operationFixture(t);
@@ -752,8 +978,11 @@ test("Wallet checkout, duplicate delivery of the request and refund keep amounts
   assert.equal((await api("/orders",body,buyer)).data.error,"insufficient_balance");
   assert.equal((await get("/cart",buyer)).count,1);
   await save("members",{action:"deposit",id,amount:500000,reason:"Kiểm thử"});
+  const beforePurchase=(await get("/admin/wallet")).version;
   const first=await api("/orders",body,buyer);
   assert.equal(first.data.order.status,"paid");
+  const stale=await save("members",{action:"debit",id,amount:10000,reason:"Số dư cũ"},beforePurchase);
+  assert.equal(stale.data.error,"write_conflict");
   assert.equal((await api("/orders",body,buyer)).data.order.id,first.data.order.id);
   assert.equal((await get("/wallet",buyer)).balance,151000);
   const cmd={id:first.data.order.id,action:"refund",from:"paid",reason:"Trả đơn"};
@@ -1056,4 +1285,40 @@ test("Existing plans and supplier links migrate on first edit. All product chang
   assert.equal((await save("inventory",{sku:old.productId+"|1",lines:"original|sample"})).status,200);
   assert.equal((await get("/catalog",buyer)).items.find(r=>r.productId===old.productId).quantity,5);
   assert.ok(!Buffer.from(await (await env.BUCKET.get()).arrayBuffer()).includes(Buffer.from("Bộ công cụ")));
+});
+
+test("Malformed price and order snapshots fail closed without replacing stored data", async t => {
+  const db = localStore();
+  const { api, owner } = await ownerFixture(t, db);
+  const { login } = await shopper(api, "snapshot@example.com");
+  const accountId = (await api("", undefined, login)).data.cart.scope;
+  const requestId = crypto.randomUUID();
+  await db.prepare(
+    "INSERT INTO shop_orders(id,account_id,request_id,recipient,items,total,mode,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)"
+  ).bind("DA-BADSNAPSHOT", accountId, requestId, "snapshot@example.com", "{malformed", 1000, "demo", "pending", 1, 1).run();
+  const orderRead = await api("/orders", undefined, login);
+  assert.equal(orderRead.status, 503);
+  assert.deepEqual(orderRead.data, { error: "store_unavailable" });
+  const storedOrder = await db.prepare("SELECT items FROM shop_orders WHERE id=?").bind("DA-BADSNAPSHOT").first();
+  assert.equal(storedOrder.items, "{malformed");
+
+  await db.prepare("INSERT INTO shop_price_versions(version,prices,created_at) VALUES(?,?,?)")
+    .bind(1, "{malformed", 1).run();
+  const priceRead = await api("/admin/prices", undefined, owner);
+  assert.equal(priceRead.status, 503);
+  assert.deepEqual(priceRead.data, { error: "store_unavailable" });
+  const storedPrice = await db.prepare("SELECT prices FROM shop_price_versions WHERE version=1").bind().first();
+  assert.equal(storedPrice.prices, "{malformed");
+});
+
+test("Older incomplete price snapshots keep their edited values and fill only missing defaults", async t => {
+  const db = localStore();
+  const { api, owner } = await ownerFixture(t, db);
+  await db.prepare("INSERT INTO shop_price_versions(version,prices,created_at) VALUES(?,?,?)")
+    .bind(1, JSON.stringify({ "creative-cloud": { 1: 123000 } }), 1).run();
+  const current = (await api("/admin/prices", undefined, owner)).data.current;
+  assert.equal(current.version, 1);
+  assert.equal(current.prices["creative-cloud"][1], 123000);
+  assert.equal(current.prices["creative-cloud"][3], 1047000);
+  assert.equal(current.prices["creative-cloud"][12], 4188000);
 });

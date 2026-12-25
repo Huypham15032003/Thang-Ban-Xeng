@@ -1,5 +1,6 @@
 dist/
 .local-shop/
+.impeccable/review/
 .env
 .env.*
 !.env.example

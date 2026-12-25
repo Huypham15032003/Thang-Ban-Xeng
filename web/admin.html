@@ -4,46 +4,52 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <title>Nhà cung cấp — Thằng Bán Xẻng</title>
-  <link href="assets/images/adobe/creative-cloud-icon.webp" rel="icon" type="image/webp">
-  <link href="assets/css/vendor/tabler-1.8.5.min.css" rel="stylesheet">
+  <title>Quản trị — Thằng Bán Xẻng</title>
+  <link href="assets/images/store.svg" rel="icon" type="image/svg+xml">
   <link href="assets/css/typography-vi.css" rel="stylesheet">
   <link href="assets/css/orders.css" rel="stylesheet">
   <link href="assets/css/admin.css" rel="stylesheet">
   <link href="assets/css/inventory.css" rel="stylesheet">
   <link href="assets/css/operations.css" rel="stylesheet">
+  <link href="assets/css/brand.css" rel="stylesheet">
+  <link href="assets/css/workspace.css" rel="stylesheet">
   <script type="module" src="assets/js/admin.js"></script>
-<link href="assets/css/brand.css" rel="stylesheet">
 </head>
-<body>
-  <header class="navbar bg-white">
-    <div class="container-xl">
-      <div class="d-flex align-items-center">
-        <a class="navbar-brand brand-link" href="/" aria-label="Thằng Bán Xẻng – Trang chủ"><span class="shop-wordmark">Thằng Bán <span>Xẻng</span></span></a>
-        <span class="console-name">Quản trị</span>
-      </div>
-      <div class="d-flex align-items-center gap-2">
-        <a href="shop.html" class="btn btn-outline-secondary">
-          <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v10h16V10M3 10l2-6h14l2 6m-18 0a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M9 20v-5h6v5"/></svg>
-          Cửa hàng
-        </a>
-        <a href="account.html#don-hang" class="btn btn-icon btn-outline-secondary" aria-label="Tài khoản của tôi" title="Tài khoản của tôi">
-          <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
-        </a>
-      </div>
-    </div>
+<body class="workspace">
+  <header class="mobile-console">
+    <button type="button" id="menu-open" aria-controls="admin-rail" aria-expanded="false" aria-label="Mở menu quản trị">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <a class="brand-link" href="#tong-quan"><span class="shop-wordmark">Thằng Bán <span>Xẻng</span></span></a>
+    <a href="shop.html" aria-label="Xem cửa hàng"><svg viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M9 20v-5h6v5"/></svg></a>
   </header>
-  <nav class="container-xl" aria-label="Quản trị cửa hàng">
-    <div class="admin-nav">
-      <a href="#tong-quan">Tổng quan</a>
-      <a href="#don-hang">Đơn hàng</a>
-      <a href="#thanh-vien">Thành viên</a>
-      <a href="#kho">Kho tài khoản</a>
-      <a href="#san-pham">Sản phẩm</a>
-      <a href="#nha-cung-cap" aria-current="page">Nhà cung cấp</a>
-      <a href="#cai-dat">Cài đặt</a>
+  <div class="rail-shade" hidden></div>
+  <aside id="admin-rail" aria-label="Bảng quản trị">
+    <div class="rail-head">
+      <a href="#tong-quan" class="brand-link"><img src="assets/images/store.svg" width="30" height="30" alt=""><span class="shop-wordmark">Thằng Bán <span>Xẻng</span></span></a>
+      <button type="button" id="menu-close" aria-label="Đóng menu"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
     </div>
-  </nav>
+    <nav class="admin-nav" aria-label="Quản trị cửa hàng">
+      <a href="#tong-quan"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Tổng quan</a>
+      <a href="#don-hang"><svg viewBox="0 0 24 24"><path d="M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21ZM9 8h6m-6 5h4"/></svg>Đơn hàng</a>
+      <a href="#vi-xu"><svg viewBox="0 0 24 24"><path d="M19 8V4H5a2 2 0 0 0 0 4h16v12H5a2 2 0 0 1-2-2V6m18 6h-5v4h5"/></svg>Ví &amp; xu<span class="queue-count" hidden></span></a>
+      <a href="#thanh-vien"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a7 6 0 0 1 14 0v1m0-17a4 4 0 0 1 0 8m2 3a6 6 0 0 1 4 6"/></svg>Thành viên</a>
+      <hr>
+      <a href="#san-pham"><svg viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/></svg>Sản phẩm</a>
+      <a href="#kho"><svg viewBox="0 0 24 24"><path d="M3 8h18v13H3zM3 8V3h18v5M9 12h6"/></svg>Kho tài khoản</a>
+      <a href="#nha-cung-cap"><svg viewBox="0 0 24 24"><path d="M3 18V5h12v13H9m6-9h4l3 5v4h-1m-6 0h2m-14 0h2"/><circle cx="7" cy="18" r="2"/><circle cx="19" cy="18" r="2"/></svg>Nhà cung cấp</a>
+      <hr>
+      <a href="#nhat-ky"><svg viewBox="0 0 24 24"><path d="M3 4v6h6m-6 0a9 9 0 1 1 1 7m8-10v5l3 2"/></svg>Nhật ký</a>
+      <a href="#cai-dat"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/><g fill="var(--rail-control)"><circle cx="9" cy="5" r="2.5"/><circle cx="15" cy="12" r="2.5"/><circle cx="9" cy="19" r="2.5"/></g></svg>Cài đặt</a>
+    </nav>
+    <div class="rail-foot">
+      <a href="shop.html"><svg viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M9 20v-5h6v5"/></svg>Xem cửa hàng</a>
+      <a class="rail-account" href="account.html#don-hang" aria-label="Tài khoản của tôi">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>
+        <span>Quản trị viên<small>Quản lý cửa hàng</small></span>
+      </a>
+    </div>
+  </aside>
   <main class="container-xl ops" id="ops" hidden></main>
   <div id="ops-toast" role="status" hidden></div>
   <dialog id="ops-dialog" class="ops" aria-labelledby="ops-title"></dialog>
@@ -53,8 +59,8 @@
         <p class="text-secondary mt-2 mb-0">So sánh giá bán với giá nhập và kiểm tra tồn kho của từng gói.</p>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <button class="btn" id="sync-stock">Cập nhật giá NCC và kho</button>
-        <button class="btn btn-dark" id="new-product">＋ Tạo sản phẩm tài khoản</button>
+        <button class="btn" id="sync-stock">Đồng bộ giá và kho</button>
+        <button class="btn btn-dark" id="new-product">Tạo sản phẩm</button>
       </div>
     </div>
     <div class="product-tools">
@@ -64,14 +70,15 @@
       </select>
       <select class="form-select" id="product-filter" aria-label="Trạng thái của gói">
         <option value="">Tất cả gói</option><option value="live">Đang bán</option>
-        <option value="empty">Hết hàng</option><option value="hidden">Đang ẩn</option>
+        <option value="empty">Hết hàng</option><option value="unchecked">Chưa rõ tồn kho</option><option value="hidden">Đang ẩn</option>
+        <option value="deleted">Đã xóa</option>
       </select>
       <span id="product-count" class="text-secondary" role="status"></span>
     </div>
     <div id="product-message" class="stock-message" role="status" hidden></div>
     <div id="product-list"></div>
   </main>
-  <main class="container-xl" id="provider-panel">
+  <main class="container-xl" id="provider-panel" hidden>
     <div class="page-header d-flex align-items-start justify-content-between gap-3 flex-wrap">
       <div><h1 class="page-title">Nhà cung cấp</h1>
         <p class="text-secondary mt-2 mb-0">RoboticVN · Chọn mặt hàng và biến thể để gắn với sản phẩm trong cửa hàng hoặc nhập toàn bộ danh mục.</p>
@@ -116,7 +123,7 @@
       </div>
       <div id="custom-inputs">
         <label class="form-label" for="account-name">Tên sản phẩm</label>
-        <input id="account-name" class="form-control" maxlength="120" placeholder="Ví dụ Adobe Creative Cloud" required>
+        <input id="account-name" class="form-control" maxlength="120" placeholder="Ví dụ ChatGPT Plus" required>
         <label class="form-label" for="account-category">Phân loại</label>
         <input id="account-category" class="form-control" list="category-options" maxlength="60" placeholder="Ví dụ AI & Công cụ">
         <datalist id="category-options"></datalist>

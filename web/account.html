@@ -11,7 +11,7 @@
 <link href="assets/css/vendor/bootstrap.min.css" rel="stylesheet"/>
 <link href="assets/fonts/rt-icon.css" rel="stylesheet"/>
 <link href="assets/css/style.css" rel="stylesheet"/>
-<link href="assets/images/adobe/creative-cloud-icon.webp" rel="icon" type="image/webp"/>
+<link href="assets/images/store.svg" rel="icon" type="image/svg+xml"/>
 <link href="assets/css/typography-vi.css" rel="stylesheet"/>
 <link href="assets/css/navigation.css" rel="stylesheet"/>
 <link href="assets/css/account.css" rel="stylesheet"/>
@@ -22,6 +22,7 @@
 <link href="assets/css/cart.css" rel="stylesheet"/>
 <script type="module" src="assets/js/account.js"></script>
 <link href="assets/css/brand.css" rel="stylesheet">
+<link href="assets/css/wallet.css" rel="stylesheet">
 </head>
 <body class="home-one account-page-body">
 <div class="page-actions">
@@ -56,13 +57,13 @@
       </details>
     </nav>
     <div class="shop-tools">
-      <button class="cart-trigger" type="button" aria-label="Giỏ hàng" aria-haspopup="dialog" aria-controls="shop-cart">
+      <a class="cart-trigger" href="cart.html" aria-label="Giỏ hàng">
         <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">
           <path d="M2 3h2.7l2.5 12a1.5 1.5 0 0 0 1.5 1.2H19m-13.5-10H22l-2.4 7H7"/>
           <circle cx="9" cy="20" r="1.15"/><circle cx="18" cy="20" r="1.15"/>
         </svg>
         <span class="cart-badge" hidden></span>
-      </button>
+      </a>
       <a class="site-account" aria-current="page" data-account-link href="account.html">
         <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8">
           <circle cx="12" cy="7.5" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>
@@ -91,7 +92,7 @@
         <p id="customer-email"></p>
         <p id="account-provider"></p>
         <a id="admin-link" href="admin.html#tong-quan" hidden>Tổng quan quản trị ↗</a>
-        <button type="button" class="account-action" data-open-cart aria-haspopup="dialog">Xem giỏ hàng</button>
+        <a class="account-action" href="cart.html">Xem giỏ hàng</a>
         <div class="customer-links">
           <a href="shop.html" class="account-text">Xem cửa hàng</a>
           <button id="account-logout" type="button" class="account-text">Đăng xuất</button>
@@ -149,13 +150,54 @@
           <button type="button" id="google-retry" class="account-text" hidden>Thử lại với Google</button>
         </div>
       </section>
+      <nav class="my-tabs" id="my-tabs" aria-label="Tài khoản của tôi" hidden>
+        <a href="#don-hang">Đơn hàng</a>
+        <a href="#vi-xu">Ví xu <span id="wallet-preview"></span></a>
+      </nav>
       <section id="don-hang" aria-labelledby="orders-title" hidden>
         <h1 id="orders-title" tabindex="-1">Đơn hàng của tôi</h1>
-        <p>Đơn thử nghiệm, chưa thu tiền thật.</p>
+        <p>Mở đơn để xem trạng thái, thanh toán tiếp hoặc nhận sản phẩm.</p>
         <div id="history" aria-live="polite">Đang tải đơn hàng…</div>
         <nav class="order-pager" id="history-pages" aria-label="Các trang đơn hàng" hidden>
           <button type="button">Trước</button><span></span><button type="button">Sau</button>
         </nav>
+      </section>
+      <section id="vi-xu" aria-labelledby="wallet-title" hidden>
+        <div class="wallet-head">
+          <h1 id="wallet-title">Ví xu của tôi</h1>
+          <button type="button" id="wallet-refresh">Làm mới</button>
+        </div>
+        <dl class="wallet-totals">
+          <div><dt>Số dư khả dụng</dt><dd id="wallet-balance">—</dd></div>
+          <div><dt>Tổng đã nạp</dt><dd id="wallet-deposit">—</dd></div>
+        </dl>
+        <p class="trial-note">Ví thử nghiệm · 1 ₫ = 1 xu. Không chuyển tiền thật.</p>
+        <p id="wallet-status" role="status"></p>
+        <form id="topup-form" hidden>
+          <label for="topup-amount">Số tiền muốn nạp (₫)</label>
+          <div class="xu-presets">
+            <button type="button" data-amount="50000">50.000 ₫</button>
+            <button type="button" data-amount="100000">100.000 ₫</button>
+            <button type="button" data-amount="200000">200.000 ₫</button>
+            <button type="button" data-amount="500000">500.000 ₫</button>
+          </div>
+          <div class="xu-entry">
+            <input id="topup-amount" type="text" inputmode="numeric" required autocomplete="off" placeholder="Nhập số tiền khác" maxlength="15" aria-describedby="topup-preview">
+            <button class="send-topup" type="submit">Gửi yêu cầu nạp</button>
+          </div>
+          <p id="topup-preview" aria-live="polite">Xu được cộng vào tài khoản này sau khi quản trị viên duyệt.</p>
+        </form>
+        <div id="topup-waiting" hidden>
+          <strong id="pending-label"></strong>
+          <p id="pending-receipt"></p>
+          <button id="cancel-request" type="button">Hủy yêu cầu</button>
+        </div>
+        <div class="my-tabs wallet-tabs">
+          <button type="button" data-wallet-tab="history" aria-pressed="true">Giao dịch</button>
+          <button type="button" data-wallet-tab="topups" aria-pressed="false">Yêu cầu nạp</button>
+        </div>
+        <ul id="wallet-list"></ul>
+        <button type="button" id="wallet-more" hidden>Xem thêm</button>
       </section>
       <p id="account-message" role="status" hidden></p>
       <button type="button" id="account-retry" class="account-text" hidden>Thử lại</button>
@@ -169,7 +211,7 @@
         <a class="brand-link" href="index.html" aria-label="Thằng Bán Xẻng – Trang chủ">
           <span class="shop-wordmark">Thằng Bán <span>Xẻng</span></span>
         </a>
-        <p>Phần mềm cho thiết kế, chỉnh ảnh và dựng phim.</p>
+        <p>Tài khoản AI, phần mềm và giải trí.</p>
       </div>
       <nav aria-label="Khám phá">
         <h2>Khám phá</h2>
@@ -185,7 +227,7 @@
     </div>
     <div class="footer-note">
       <span>© Thằng Bán Xẻng</span>
-      <span>Bản xem trước · Giá minh họa</span>
+      <span>Giá hiển thị bằng VND</span>
     </div>
   </div>
 </footer>

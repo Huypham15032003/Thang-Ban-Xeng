@@ -1,0 +1,53 @@
+{
+  "skills": {
+    "agent-browser": {
+      "commit": "4afc37cda839e2b6c6811c8967cfea98e8193492",
+      "computedHash": "36cf8ad2cbff53497cd8d3033903cd1f4221f89d26c1c975a7fef01a2e630172",
+      "installMode": "copy",
+      "skillPath": "skills/agent-browser/SKILL.md",
+      "source": "vercel-labs/agent-browser",
+      "sourceType": "github"
+    },
+    "code-review-and-quality": {
+      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
+      "computedHash": "ccb3124b9ab127198bc486f9eee698633dd5edd3e0e02237f64c69e1766c173b",
+      "installMode": "copy",
+      "skillPath": "skills/code-review-and-quality/SKILL.md",
+      "source": "addyosmani/agent-skills",
+      "sourceType": "github"
+    },
+    "core-web-vitals": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "de50c203aa9dafa8dee9dd8c06782e3fc610704b83c1c408e4c5ee2337c4cd2a",
+      "installMode": "copy",
+      "skillPath": "skills/core-web-vitals/SKILL.md",
+      "source": "addyosmani/web-quality-skills",
+      "sourceType": "github"
+    },
+    "impeccable": {
+      "commit": "bf2be0d5187b1779a2596b2237682f244050baff",
+      "computedHash": "f34f224228e2b70c9d32ea14a2ccf90363811e55936fe1f43e7b6d81b966023e",
+      "installMode": "copy",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    },
+    "security-and-hardening": {
+      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
+      "computedHash": "c63bd277409dea8d7fc37112a5f0b7dd8883441966a95c1a1888ab10fc1c46b7",
+      "installMode": "copy",
+      "skillPath": "skills/security-and-hardening/SKILL.md",
+      "source": "addyosmani/agent-skills",
+      "sourceType": "github"
+    },
+    "supabase-postgres-best-practices": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "3eb972c2d7c818e544e35cc33ea8d7147d4d78ae08142ef40037b0fbac7a2505",
+      "installMode": "copy",
+      "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

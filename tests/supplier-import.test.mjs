@@ -454,6 +454,54 @@ test("Re-running import never creates duplicates and preserves admin edits and e
   assert.equal(noop.data.version, versionBefore);
 });
 
+test("Product groups can be hidden or safely archived and restored without deleting listing history", async t => {
+  const { api, owner, buyer } = await setupEnv(t);
+  const products = [{ id: "p-hide", title: "Canva Pro" }];
+  const details = {
+    "p-hide": {
+      id: "p-hide", title: "Canva Pro", description: "", in_stock: true,
+      variants: [
+        { id: "v1", title: "Cá nhân", prices: { vnd: 50000 }, available_quantity: 3, in_stock: true },
+        { id: "v2", title: "Nhóm", prices: { vnd: 80000 }, available_quantity: 0, in_stock: false }
+      ]
+    }
+  };
+  mockRoboticCatalog(t, { products, details });
+  const imported = await api("/admin/supplier/import", { markup: 10, visible: true }, owner);
+  assert.equal(imported.status, 200);
+  const first = (await api("/admin/products", undefined, owner)).data;
+  const groupId = first.items[0].groupId;
+  const hidden = await api("/admin/products", {
+    action: "visibility", groupId, visible: false, version: first.version
+  }, owner);
+  assert.equal(hidden.status, 200);
+  assert.ok((await api("/catalog", undefined, buyer)).data.items.every(item => item.groupId !== groupId));
+  const hiddenRows = (await api("/admin/products", undefined, owner)).data.items.filter(item => item.groupId === groupId);
+  assert.ok(hiddenRows.every(item => item.visible === false && item.deleted === false));
+
+  const shown = await api("/admin/products", {
+    action: "visibility", groupId, visible: true, version: hidden.data.version
+  }, owner);
+  assert.equal(shown.status, 200);
+  assert.ok((await api("/catalog", undefined, buyer)).data.items.some(item => item.groupId === groupId));
+
+  const archived = await api("/admin/products", {
+    action: "archive", groupId, version: shown.data.version
+  }, owner);
+  assert.equal(archived.status, 200);
+  const archivedRows = (await api("/admin/products", undefined, owner)).data.items.filter(item => item.groupId === groupId);
+  assert.ok(archivedRows.every(item => item.deleted === true && item.visible === false));
+  assert.ok((await api("/catalog", undefined, buyer)).data.items.every(item => item.groupId !== groupId));
+
+  const restored = await api("/admin/products", {
+    action: "restore", groupId, version: archived.data.version
+  }, owner);
+  assert.equal(restored.status, 200);
+  const restoredRows = (await api("/admin/products", undefined, owner)).data.items.filter(item => item.groupId === groupId);
+  assert.ok(restoredRows.every(item => item.deleted === false && item.visible === true));
+  assert.ok((await api("/catalog", undefined, buyer)).data.items.some(item => item.groupId === groupId));
+});
+
 test("Partial failures are isolated and reported cleanly without leaking raw upstream errors; retry succeeds safely", async t => {
   const { api, owner } = await setupEnv(t);
   let failBroken = true;
@@ -1165,4 +1213,51 @@ test("Listing-only category is preserved on initial import, supplier detail look
   assert.equal(detailHasOwn.status, 200);
   assert.equal(detailHasOwn.data.category, "Nhóm từ chi tiết");
   assert.equal(detailHasOwn.data.categorySource, "supplier");
+});
+
+test("Malformed supplier cache is ignored and catalog reads one shop snapshot", async t => {
+  const db = localStore();
+  t.after(() => db.close());
+  const timestamp = Math.floor(Date.now() / 1000);
+  const sql = (query, ...params) => db.prepare(query).bind(...params);
+  const listing = {
+    product_id: "account-cache-test",
+    months: 1,
+    groupId: "account-cache-test",
+    name: "Gói kiểm tra",
+    description: "",
+    category: "Khác",
+    planName: "Tiêu chuẩn",
+    price: 100000,
+    visible: 1,
+    revision: 1,
+    supplier_id: "provider-1",
+    variant_id: "variant-1",
+    supplier_title: "Nhà cung cấp",
+    variant_title: "Gói tiêu chuẩn",
+    supplierOnly: true
+  };
+  await sql(
+    "INSERT INTO shop_stock_cache(supplier_id,amounts,updated) VALUES(?,?,?)",
+    listing.supplier_id,
+    "{malformed",
+    timestamp
+  ).run();
+  let reads = 0;
+  const fail = (code, status) => { throw Object.assign(new Error(code), { status }); };
+  const stock = inventory({
+    env: { ROBOTICVN_API_KEY: "" },
+    sql,
+    now: () => timestamp,
+    fail,
+    catalog,
+    currentPrices: async () => ({ version: 0, prices: {} }),
+    localStock: async () => new Map(),
+    readShop: async () => { reads++; return { catalogVersion: 7, listings: [listing] }; }
+  });
+  const result = await stock.products();
+  assert.equal(reads, 1);
+  assert.equal(result.version, 7);
+  assert.equal(result.items[0].quantity, null);
+  assert.equal(result.items[0].issue, "supplier_config");
 });

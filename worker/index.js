@@ -2,6 +2,7 @@ import bcrypt from "./vendor/bcryptjs-3.0.3.js";
 import { catalog, maxQuantity } from "../web/assets/js/catalog.js";
 import { inventory } from "./inventory.js";
 import { operations } from "./operations.js";
+import { transferConfig, verifySePay, sePayTransfer } from "./sepay.js";
 
 // Sites authenticates the visitor before this Worker. A store grant cannot
 // be used without that same platform identity, even on a shared computer.
@@ -86,20 +87,26 @@ async function readJSON(req) {
   if (req.headers.get("Origin")!==new URL(req.url).origin ||
       (req.headers.has("Sec-Fetch-Site") && req.headers.get("Sec-Fetch-Site")!=="same-origin"))
     fail("origin",403);
-  if (req.headers.get("Content-Type")?.split(";")[0].trim() !== "application/json") fail("json",415);
+  return parseObject(await readBody(req));
+}
+async function readBody(req) {
+  if (req.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") fail("json",415);
   if (!req.body || Number(req.headers.get("Content-Length"))>16384) fail("body");
   const reader=req.body.getReader();
-  const decoder=new TextDecoder();
-  let input="", length=0;
+  const bytes=new Uint8Array(16384);
+  let length=0;
   for (;;) {
     const {done,value}=await reader.read();
     if (done) break;
     length+=value.length;
     if (length>16384) { await reader.cancel(); fail("body",413); }
-    input+=decoder.decode(value,{stream:true});
+    bytes.set(value,length-value.length);
   }
+  return bytes.subarray(0,length);
+}
+function parseObject(bytes) {
   try {
-    const obj=JSON.parse(input+decoder.decode());
+    const obj=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
     if (obj && typeof obj==="object" && !Array.isArray(obj)) return obj;
   } catch { /* Invalid request */ }
   fail("body");
@@ -261,7 +268,25 @@ async function handleCart(req,sql,accountId,stock) {
 const defaultPrices=Object.fromEntries(Object.entries(catalog).map(([id,product])=>
   [id,Object.fromEntries(product.terms.map(months=>[months,product.monthlyPrice*months]))]));
 const initialPrices={version:0,created_at:null,prices:defaultPrices};
-const priceVersion=row=>row ? {...row,prices:JSON.parse(row.prices)} : initialPrices;
+function decodePriceBook(raw) {
+  let prices;
+  try { prices=JSON.parse(raw); } catch { fail("store_unavailable",503); }
+  if(!prices || typeof prices!=="object" || Array.isArray(prices)) fail("store_unavailable",503);
+  for(const [id,product] of Object.entries(catalog)){
+    const entry=prices[id];
+    if(entry===undefined){
+      prices[id]={...defaultPrices[id]};
+      continue;
+    }
+    if(!entry || typeof entry!=="object" || Array.isArray(entry))
+      fail("store_unavailable",503);
+    prices[id]={...defaultPrices[id],...entry};
+    if(product.terms.some(term=>!Number.isSafeInteger(prices[id][term]) ||
+      prices[id][term]<1 || prices[id][term]>9999999999)) fail("store_unavailable",503);
+  }
+  return prices;
+}
+const priceVersion=row=>row ? {...row,prices:decodePriceBook(row.prices)} : initialPrices;
 
 async function currentPrices(sql) {
   return priceVersion(await sql("SELECT * FROM shop_price_versions ORDER BY version DESC LIMIT 1").first());
@@ -319,7 +344,14 @@ async function readCart(sql,accountId,stock,force=false,entries) {
 }
 
 const orderFields="o.id,o.recipient,o.items,o.total,o.mode,o.status,o.created_at,o.updated_at";
-const orderView=row=>({...row,items:JSON.parse(row.items)});
+function decodeOrderItems(raw) {
+  let items;
+  try { items=JSON.parse(raw); } catch { fail("store_unavailable",503); }
+  if(!Array.isArray(items) || items.some(item=>!item || typeof item!=="object" || Array.isArray(item)))
+    fail("store_unavailable",503);
+  return items;
+}
+const orderView=row=>({...row,items:decodeOrderItems(row.items)});
 const transitions={pending:["paid","cancelled"],paid:["completed"],completed:[],cancelled:[]};
 
 async function listOrders(req,sql,accountId) {
@@ -421,12 +453,26 @@ async function handleAdmin(req,sql) {
 
 function openShop(req,env,sql,stock){
   if(!env.BUCKET && !env.SHOP_OPERATIONS_KEY) return null;
-  return operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,stock,
+  return operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,stock,transfer:transferConfig(env),
     isRoot:row=>row.site_user!==undefined
       ? row.site_user===env.SHOP_ADMIN_SITE_USER && row.provider==="google" &&
         row.email.toLowerCase()===env.SHOP_ADMIN_GOOGLE_EMAIL?.trim().toLowerCase()
       : isAdmin(req,env,row),
     cartView:(id,items,force)=>readCart(sql,id,stock,force,items)});
+}
+async function handleSePay(req,env){
+  if(req.method!=="POST") fail("method",405);
+  if(transferConfig(env).mode!=="vietqr" || !env.BUCKET || !env.SHOP_OPERATIONS_KEY)
+    fail("payment_unavailable",503);
+  const body=await readBody(req);
+  if(!await verifySePay(req.headers,body,env.SEPAY_WEBHOOK_SECRET,now())) fail("signature",401);
+  const transfer=sePayTransfer(parseObject(body));
+  if(transfer){
+    const shop=openShop(req,env,(query,...params)=>env.DB.prepare(query).bind(...params));
+    await shop.settle(transfer);
+  }
+  // Acknowledgement of delivery, including unrelated deposits and previous deliveries.
+  return json({success:true});
 }
 // The HTML entry and every admin endpoint resolve the same trusted session.
 async function adminAccess(req,env,sql,shop,grant){
@@ -460,7 +506,11 @@ async function handleAccount(req,env,path) {
     return json({version:(await shop.read()).catalogVersion||0,prices});
   }
   if(path==="/api/account/appearance"&&req.method==="GET") return json(shop?(await shop.read()).appearance:{});
-  if (path==="/api/account/catalog" && req.method==="GET") return json(await stock.publicCatalog());
+  if (path==="/api/account/catalog" && req.method==="GET") {
+    const groups=new URL(req.url).searchParams.getAll("group");
+    if (groups.length>8 || groups.some(id=>!/^[a-zA-Z0-9_-]{1,128}$/.test(id))) fail("invalid_plan");
+    return json(await stock.publicCatalog(groups));
+  }
   const previous=readCookie(req,grants);
   const grant=previous ? await digest(previous) : "";
   if (path==="/api/account/admin" || path.startsWith("/api/account/admin/")) {
@@ -504,8 +554,10 @@ async function handleAccount(req,env,path) {
         googleEnabled:!!id,cart:{scope:row.id,count:shop.count(state,row.id)}});
     }
     if (path==="/api/account/cart") return handleCart(req,sql,row?.id,stock);
+    if (path==="/api/account/wallet") fail("store_unavailable",503);
     if (path==="/api/account/orders") {
       if (!row) fail("login_required",401);
+      if (req.method==="POST" && transferConfig(env).mode!=="demo") fail("payment_unavailable",503);
       return handleOrders(req,db,sql,row.id,stock);
     }
     return json({account:profile(row),isAdmin:isAdmin(req,env,row),
@@ -623,6 +675,7 @@ export default {
     const path=new URL(request.url).pathname;
     try {
       if (!path.startsWith("/api/")) return await servePage(request,path,env);
+      if (path==="/api/webhooks/sepay") return await handleSePay(request,env);
       return await handleAccount(request,env,path);
     }
     catch (error) {

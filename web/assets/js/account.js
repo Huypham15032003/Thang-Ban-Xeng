@@ -1,5 +1,5 @@
 import {setupCart} from "./cart.js";
-import {api, node, when, orderCard, renderPager} from "./orders.js";
+import {api, node, orderCard, renderPager} from "./orders.js";
 import "./branding.js";
 import {adminHome, loginDestination} from "./account-routes.js";
 
@@ -16,6 +16,18 @@ import {adminHome, loginDestination} from "./account-routes.js";
   let register = location.hash === "#dang-ky";
   let signedIn = false;
   let adminSession = false;
+  let walletPanel, accountScope, loadedOrders=false;
+  const updateBalance=value=>{
+    const label=value.toLocaleString("vi-VN")+" xu";
+    const shortcut=document.querySelector(".wallet-shortcut");
+    if(shortcut){
+      shortcut.querySelector("span").textContent=label;
+      shortcut.title="Ví xu · "+label;
+      shortcut.setAttribute("aria-label",shortcut.title);
+    }
+    if(page)byId("wallet-preview").textContent=label;
+  };
+  let returnToWallet=location.hash==="#vi-xu";
   let busy = false;
   let provider;
   let rendering = 0;
@@ -60,7 +72,15 @@ import {adminHome, loginDestination} from "./account-routes.js";
     cookies: "Hãy cho phép cookie của trang để duy trì đăng nhập."
   };
 
-  const cart = setupCart(api);
+  async function walletChanged(){
+    if(!accountScope||page&&!byId("vi-xu").hidden)return;
+    try{
+      const next=await api();
+      if(next.cart?.scope!==accountScope)return location.reload();
+      updateBalance(next.account.balance||0);
+    }catch{ /* A subsequent visit revalidates the balance. */ }
+  }
+  const cart = setupCart(api,walletChanged);
   function message(text="") {
     if (!page) return;
     byId("account-message").textContent = text;
@@ -115,6 +135,15 @@ import {adminHome, loginDestination} from "./account-routes.js";
   function links(account,isAdmin=false) {
     signedIn=!!account;
     adminSession=signedIn && isAdmin;
+    const tools=document.querySelector(".shop-tools");
+    if(account && tools && !tools.querySelector(".wallet-shortcut")){
+      const link=node("a",undefined,"wallet-shortcut");
+      link.href="account.html#vi-xu";
+      link.innerHTML='<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 8V5H5a2 2 0 0 0 0 4h16v11H5a2 2 0 0 1-2-2V7m18 6h-5v3h5"/></svg><span>Ví xu</span>';
+      tools.prepend(link);
+    }
+    if(!account)tools?.querySelector(".wallet-shortcut")?.remove();
+    else updateBalance(account.balance||0);
     for (const link of document.querySelectorAll("[data-account-link]")) {
       const manage=adminSession && link.classList.contains("site-account");
       const label=manage ? "Quản trị" : signedIn ? (link.dataset.signedLabel || "Đơn hàng")
@@ -213,32 +242,40 @@ import {adminHome, loginDestination} from "./account-routes.js";
       byId("account-retry").hidden=false;
     }
   }
-  function showOrders(account) {
+  async function accountTab(){
+    const wallet=location.hash==="#vi-xu";
+    document.title=(wallet?"Ví xu của tôi":"Đơn hàng của tôi")+" — Thằng Bán Xẻng";
+    for(const link of byId("my-tabs").querySelectorAll("a")){
+      if(link.hash===location.hash)link.setAttribute("aria-current","page");
+      else link.removeAttribute("aria-current");
+    }
+    orders.hidden=wallet;
+    byId("vi-xu").hidden=!wallet;
+    if(wallet){
+      try{
+        walletPanel??=(await import("./wallet.js")).createWallet(accountScope,updateBalance);
+        if(!byId("vi-xu").hidden)walletPanel.open();
+      }catch{ message("Chưa tải được ví xu. Hãy thử lại."); byId("account-retry").hidden=false; }
+    }else{
+      walletPanel?.close();
+      if(!loadedOrders){loadedOrders=true;loadHistory();}
+    }
+  }
+  function showAccount(account,scope) {
+    accountScope=scope;
+    const shortcuts=document.querySelector(".page-actions");
+    if(shortcuts)page.after(shortcuts);
     scene("done");
     auth.hidden=true;
-    orders.hidden=false;
+    byId("my-tabs").hidden=false;
     byId("customer").hidden=false;
-    document.title="Đơn hàng của tôi — Thằng Bán Xẻng";
     byId("customer-name").textContent=account.name;
     byId("customer-email").textContent=account.email;
-    const wallet=node("details",undefined,"wallet-history");
-    wallet.append(node("summary","Ví thử nghiệm · "+(account.balance||0).toLocaleString("vi-VN")+" xu"));
-    byId("history").before(wallet);
-    wallet.ontoggle=async()=>{
-      if(!wallet.open)return;
-      try{
-        const data=await api("/wallet");
-        wallet.replaceChildren(node("summary","Ví thử nghiệm · "+data.balance.toLocaleString("vi-VN")+" xu"));
-        const labels={deposit:"Nạp tiền",refund:"Hoàn tiền",credit:"Cộng xu",debit:"Trừ xu",purchase:"Mua hàng"};
-        if(!data.history.length)wallet.append(node("p","Chưa có biến động số dư."));
-        for(const event of data.history)wallet.append(node("p",when(event.created_at)+" · "+labels[event.kind]+" · "+event.delta.toLocaleString("vi-VN")+" xu · "+event.reason));
-      }catch{wallet.append(node("p","Chưa tải được lịch sử ví."));}
-    };
     const methods={password:"email và mật khẩu",google:"Google"};
     const method=methods[account.provider];
     byId("account-provider").hidden=!method;
     if (method) byId("account-provider").textContent="Đăng nhập bằng "+method;
-    loadHistory();
+    accountTab();
   }
   function setBusy(value) {
     busy=value;
@@ -264,7 +301,11 @@ import {adminHome, loginDestination} from "./account-routes.js";
       ++rendering;
       signedIn=true;
       clearPasswords();
-      location.replace(loginDestination(isAdmin,cart.homeAfterLogin(),location.hash));
+      const home=cart.homeAfterLogin();
+      if(returnToWallet&&!isAdmin){
+        if(location.hash==="#vi-xu")location.reload();
+        else location.replace("account.html#vi-xu");
+      }else location.replace(loginDestination(isAdmin,home,location.hash));
     } catch (error) {
       scene("failed");
       const detail=messages[error.message] || "Thằng Bán Xẻng chưa xử lý được yêu cầu. Vui lòng thử lại.";
@@ -287,6 +328,7 @@ import {adminHome, loginDestination} from "./account-routes.js";
   async function refresh() {
     try {
       const {account,isAdmin,googleEnabled,banned,cart:summary}=await api();
+      accountScope=summary?.scope;
       links(account,isAdmin);
       cart.ready(summary);
       if (!page) return;
@@ -294,7 +336,7 @@ import {adminHome, loginDestination} from "./account-routes.js";
       if(banned)message(messages.banned);
       byId("checking").hidden=true;
       if (account) {
-        if (location.hash==="#don-hang") showOrders(account);
+        if (["#don-hang","#vi-xu"].includes(location.hash)) showAccount(account,summary?.scope);
         else location.replace(loginDestination(isAdmin,"/",location.hash));
         return;
       }
@@ -356,6 +398,12 @@ import {adminHome, loginDestination} from "./account-routes.js";
       });
     }
     window.addEventListener("hashchange",()=>{
+      if(signedIn && ["#don-hang","#vi-xu"].includes(location.hash)){
+        if(!accountScope)return location.reload();
+        accountTab();
+        return;
+      }
+      if(location.hash==="#vi-xu")returnToWallet=true;
       if (signedIn && location.hash!=="#don-hang") {
         location.replace(loginDestination(adminSession,"/",location.hash));
         return;

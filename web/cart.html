@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="description" content="Kiểm tra sản phẩm, tồn kho và thanh toán tại Thằng Bán Xẻng."/>
+<title>Giỏ hàng — Thằng Bán Xẻng</title>
+<link href="assets/css/plugins/plugins.css" rel="stylesheet"/>
+<link href="assets/css/vendor/bootstrap.min.css" rel="stylesheet"/>
+<link href="assets/fonts/rt-icon.css" rel="stylesheet"/>
+<link href="assets/css/style.css" rel="stylesheet"/>
+<link href="assets/images/adobe/creative-cloud-icon.webp" rel="icon" type="image/webp"/>
+<link href="assets/css/typography-vi.css" rel="stylesheet"/>
+<link href="assets/css/navigation.css" rel="stylesheet"/>
+<link href="assets/css/cart.css" rel="stylesheet"/>
+<link href="assets/css/brand.css" rel="stylesheet"/>
+<link href="assets/css/ui-refresh.css" rel="stylesheet"/>
+<script defer src="assets/js/navigation.js"></script>
+<script type="module" src="assets/js/account.js"></script>
+</head>
+<body class="home-one cart-view">
+<header class="site-header">
+  <div class="container header-row">
+    <a class="brand-link" href="index.html" aria-label="Thằng Bán Xẻng – Trang chủ"><span class="shop-wordmark">Thằng Bán <span>Xẻng</span></span></a>
+    <button class="menu-toggle" type="button" aria-label="Mở menu" aria-expanded="false" aria-controls="site-nav">
+      <svg aria-hidden="true" width="24" height="24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/><path d="M5 5l14 14M5 19 19 5"/></svg>
+    </button>
+    <nav class="site-nav" id="site-nav" aria-label="Điều hướng chính">
+      <a href="index.html">Trang chủ</a>
+      <a href="shop.html">Cửa hàng</a>
+      <details class="help-menu">
+        <summary>Hỗ trợ<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 6 5 5 5-5"/></svg></summary>
+        <div class="help-links">
+          <a href="index.html#huong-dan">Hướng dẫn sử dụng</a>
+          <a href="index.html#hoi-dap">Câu hỏi thường gặp</a>
+          <a href="https://zalo.me/0936080611" target="_blank" rel="noopener noreferrer">Chat Zalo (0936080611)</a>
+        </div>
+      </details>
+    </nav>
+    <div class="shop-tools">
+      <a class="cart-trigger" href="cart.html" aria-label="Giỏ hàng" aria-current="page">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="M2 3h2.7l2.5 12a1.5 1.5 0 0 0 1.5 1.2H19m-13.5-10H22l-2.4 7H7"/><circle cx="9" cy="20" r="1.15"/><circle cx="18" cy="20" r="1.15"/></svg>
+        <span class="cart-badge" hidden></span>
+      </a>
+      <a class="site-account" data-account-link href="account.html">
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
+        <span>Đăng nhập</span>
+      </a>
+    </div>
+  </div>
+</header>
+<main class="container cart-page" id="cart-page" aria-labelledby="cart-page-title">
+  <div class="cart-page-heading">
+    <h1 id="cart-page-title">Giỏ hàng</h1>
+    <a class="cart-page-back" href="shop.html#danh-muc">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      Tiếp tục mua sắm
+    </a>
+  </div>
+  <p class="cart-feedback" role="status"></p>
+  <div class="cart-page-grid">
+    <section class="cart-page-card" aria-label="Sản phẩm trong giỏ">
+      <div class="cart-body"><div class="cart-loading" role="status">Đang tải giỏ hàng…</div></div>
+    </section>
+    <aside class="cart-summary" hidden aria-labelledby="cart-summary-title">
+      <h2 id="cart-summary-title">Tóm tắt đơn hàng</h2>
+      <div class="cart-summary-total" aria-live="polite" aria-atomic="true">
+        <span>Tạm tính <span data-summary-count></span></span>
+        <strong data-summary-total></strong>
+      </div>
+      <a class="cart-action" data-checkout href="checkout.html">Thanh toán
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+      </a>
+      <button class="cart-action" type="button" data-reload hidden>Tải lại giỏ hàng</button>
+      <p class="cart-notice" role="status">Kiểm tra tổng tiền và chọn phương thức thanh toán ở bước tiếp theo.</p>
+    </aside>
+  </div>
+</main>
+<footer class="site-footer" id="rts-footer">
+  <div class="container">
+    <div class="footer-main">
+      <div class="footer-brand"><a class="brand-link" href="index.html" aria-label="Thằng Bán Xẻng – Trang chủ"><span class="shop-wordmark">Thằng Bán <span>Xẻng</span></span></a><p>Phần mềm cho thiết kế, chỉnh ảnh và dựng phim.</p></div>
+      <nav aria-label="Khám phá"><h2>Khám phá</h2><a href="index.html#gioi-thieu">Giới thiệu</a><a href="shop.html">Cửa hàng</a></nav>
+      <nav aria-label="Hỗ trợ"><h2>Hỗ trợ</h2><a href="index.html#huong-dan">Hướng dẫn sử dụng</a><a href="index.html#hoi-dap">Câu hỏi thường gặp</a><a href="account.html#don-hang">Đơn hàng của tôi</a></nav>
+    </div>
+    <div class="page-actions">
+      <a class="zalo-link zalo-link--floating" href="https://zalo.me/0936080611" target="_blank" rel="noopener noreferrer" aria-label="Chat Zalo với cửa hàng qua số 0936080611 (mở tab mới)" title="Chat Zalo · 0936 080 611">Zalo</a>
+      <button class="progress-wrap" type="button" aria-label="Về đầu trang"><svg aria-hidden="true" class="progress-circle svg-content" height="100%" viewbox="-1 -1 102 102" width="100%"><path d="M50,1 a49,49 0,0,1 0,98 a49,49 0,0,1 0,-98"/></svg></button>
+    </div>
+    <div class="footer-note"><span>© Thằng Bán Xẻng</span><span>Giá hiển thị bằng VND</span></div>
+  </div>
+</footer>
+<script defer src="assets/js/plugins/jquery.js"></script>
+<script defer src="assets/js/vendor/bootstrap.min.js"></script>
+<script defer src="assets/js/main.js"></script>
+</body>
+</html>

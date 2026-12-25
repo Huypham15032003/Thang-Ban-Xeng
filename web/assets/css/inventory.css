@@ -1,4 +1,3 @@
-.admin-nav { flex-wrap: wrap; gap: 0 24px; }
 #product-search { max-width: 300px; }
 #product-editor { width: min(94vw,660px); max-width: 94vw; }
 #products-panel .page-header { flex-direction: row; }
@@ -28,14 +27,8 @@
   #product-search { max-width: none; }
 }
 @media (max-width: 560px) {
-  .admin-nav { justify-content: space-between; gap: 0 4px; }
-  .admin-nav a { font-size: 14px; padding: 14px 0 12px; }
   .provider-profile { gap: 14px; }
   .provider-profile > div { width: 100%; }
-}
-@media (max-width: 370px) {
-  .admin-nav { display: grid; grid-template-columns: 1fr 1fr; }
-  .admin-nav a { text-align: center; }
 }
 
 .supplier-variant{border-top:1px solid #e2e5ea}

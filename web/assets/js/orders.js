@@ -50,7 +50,7 @@ export function orderCard(order) {
   const amount=node("div",undefined,"order-pair");
   amount.append(node("span",when(order.created_at)),node("strong",money(order.total)));
   summary.append(title,amount);
-  const receipt=node("a","Xem phiếu đặt hàng →");
+  const receipt=node("a",order.canTransfer?"Tiếp tục thanh toán VietQR →":"Xem phiếu đặt hàng →");
   receipt.href="checkout.html?order="+encodeURIComponent(order.id);
   details.append(summary,lines(order.items),deliveries(order),node("p","Email nhận sản phẩm · "+order.recipient),receipt);
   return details;

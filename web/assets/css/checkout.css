@@ -26,6 +26,9 @@ input { font: inherit; padding: 13px 16px; color: var(--ink); border: 1px solid 
 .method strong { text-wrap: balance; }
 .method span { margin-left: auto; font-size: 13px; font-weight: 750; color: #a62a06; background: #ffede6; padding: 4px 10px; border-radius: 20px; white-space: nowrap; }
 .hint { margin-top: 13px; }
+.checkout-wallet { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-weight:700; font-size:14px; color:#963609; }
+.checkout-wallet a { color:var(--accent); text-decoration:underline; text-underline-offset:3px; padding:8px 0; }
+.checkout-wallet span { align-self:center; }
 .method { cursor:pointer; }
 .method:has(:checked) { border-color:var(--accent); }
 .method input { width:18px;height:18px;flex:none;accent-color:var(--accent);margin:0; }
@@ -51,6 +54,32 @@ input { font: inherit; padding: 13px 16px; color: var(--ink); border: 1px solid 
 .receipt h1, #notice h1 { margin: 12px 0; font-size: clamp(26px,3vw,34px); }
 #receipt-head { margin: 24px 0 0; padding-top: 22px; border-top: 1px solid var(--edge); }
 .back { display: block; text-align: center; margin-top: 18px; }
+.receipt { scroll-margin-top: 18px; }
+.receipt.with-qr { max-width: 800px; }
+.with-qr h1 { margin-top: 0; }
+.with-qr #receipt-head { border: 0; padding-top: 0; margin: 18px 0 12px; }
+.transfer-details { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1fr); align-items: center; gap: 8px 32px; border-top: 1px solid var(--edge); padding-block: 12px; }
+.transfer-qr { max-width: 294px; justify-self: center; }
+#vietqr { display: block; max-width: 100%; height: auto; }
+#bank-lines { margin: 0; font-variant-numeric: tabular-nums; }
+#bank-lines div { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 0; }
+#bank-lines div + div { border-top: 1px solid var(--edge); }
+#bank-lines dt { color: var(--muted); font-size: 13px; }
+#bank-lines dd { grid-column: 1; font-weight: 750; line-height: 1.4; margin: 0; user-select: all; }
+#bank-lines div:first-child dd { font-size: 23px; }
+#bank-lines div:last-child dd { color: var(--accent); }
+#bank-lines button { grid-area: 1 / 2 / 3; min-width: 82px; min-height: 42px; border: 1px solid var(--edge); background: white; border-radius: 9px; color: var(--ink); cursor: pointer; font: 700 13px var(--font-primary); }
+#bank-lines button:hover, #bank-lines button:focus-visible { color: var(--accent); border-color: currentColor; }
+#payment-progress { font-size: 14px; background: #f6f6f8; border-radius: 10px; padding: 12px 14px; }
+#copy-result.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 860px) {
+  .page-actions .zalo-link--floating { display: none; }
+  .transfer-details { grid-template-columns: minmax(0, 1fr); }
+  .transfer-qr { max-width: min(255px,100%); }
+}
+@media (max-width: 380px) {
+  #bank-lines div:last-child button { grid-area: auto; grid-column: 1 / -1; margin-top: 6px; }
+}
 @media (max-width: 860px) {
   .columns { grid-template-columns: 1fr; }
   main.wrap { max-width: 595px; }

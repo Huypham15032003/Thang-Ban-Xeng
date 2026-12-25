@@ -1,6 +1,6 @@
 // One encrypted document is the commit boundary for this small, private shop.
 // An R2 conditional put publishes the entire new state or none of it.
-export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,stock,cartView,isRoot}) {
+export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,stock,cartView,isRoot,transfer}) {
   const file="private/shop-operations-v1.bin", enc=new TextEncoder();
   const sku=(id,months)=>id+"|"+months;
   const uid=()=>crypto.randomUUID();
@@ -9,6 +9,7 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
   const byTime=(a,b)=>b.created_at-a.created_at;
   const statuses=["pending","paid","completed","warranty","exchanged","refunded","cancelled"];
   const purchased=o=>["paid","completed","warranty","exchanged"].includes(o.status);
+  const record=value=>!!value && typeof value==="object" && !Array.isArray(value);
   const text=(v,n=160,required=false)=>{
     const s=typeof v==="string"?v.trim():"";
     if(s.length>n || required&&!s) fail("input");
@@ -24,6 +25,45 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
     return {rows:rows.slice(start,start+size),page:index,more:rows.length>start+size,count:rows.length};
   };
   const defaults={name:"Thằng Bán Xẻng",logo:"",banner:"",marquee:"",popup:false,notice:"",zalo:"",telegram:"",facebook:""};
+  function decodeOrderItems(raw) {
+    let items;
+    try { items=JSON.parse(raw); } catch { fail("store_unavailable",503); }
+    if(!Array.isArray(items) || items.some(item=>!record(item))) fail("store_unavailable",503);
+    return items;
+  }
+  function normalizeState(state) {
+    if(!record(state) || state.schema!==1) fail("store_unavailable",503);
+    for(const key of ["orders","wallet","topups","inventory","logs","vouchers"]){
+      if(state[key]===undefined) state[key]=[];
+      if(!Array.isArray(state[key])) fail("store_unavailable",503);
+      if(state[key].some(item=>!record(item))) fail("store_unavailable",503);
+    }
+    for(const key of ["carts","members","payment"]){
+      if(state[key]===undefined) state[key]={};
+      if(!record(state[key])) fail("store_unavailable",503);
+    }
+    if(state.appearance===undefined) state.appearance={};
+    if(!record(state.appearance)) fail("store_unavailable",503);
+    state.appearance={...defaults,...state.appearance};
+    for(const [field,value] of Object.entries(defaults))
+      if(typeof state.appearance[field]!==typeof value) state.appearance[field]=value;
+    if(Object.values(state.carts).some(entries=>!Array.isArray(entries) || entries.some(item=>!record(item))))
+      fail("store_unavailable",503);
+    if(Object.values(state.members).some(member=>!record(member))) fail("store_unavailable",503);
+    if(state.topups.some(r=>!uuid(r.requestId)||typeof r.userId!=="string"||
+      !/^NAP-[0-9A-F]{12}$/.test(r.id)||!Number.isSafeInteger(r.amount)||r.amount<1||
+      !Number.isSafeInteger(r.created_at)||!["pending","approved","rejected","cancelled"].includes(r.status)))
+      fail("store_unavailable",503);
+    if(state.listings!==undefined && (!Array.isArray(state.listings) || state.listings.some(row=>!record(row))))
+      fail("store_unavailable",503);
+    if(state.catalogVersion===undefined) state.catalogVersion=0;
+    if(!Number.isSafeInteger(state.catalogVersion) || state.catalogVersion<0) fail("store_unavailable",503);
+    if(state.version===undefined) state.version=0;
+    if(!Number.isSafeInteger(state.version) || state.version<0) fail("store_unavailable",503);
+    for(const order of state.orders)
+      if(!record(order) || !Array.isArray(order.items)) fail("store_unavailable",503);
+    return state;
+  }
   const member=(s,id)=>s.members[id]||{balance:0,deposit:0,role:"User",discount:0,banned:false};
   const current=(s,id)=>s.members[id]??={...member(s,id)};
   const active=(s,id)=>{if(member(s,id).banned) fail("banned",403);};
@@ -47,8 +87,8 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
       sql("SELECT id,account_id,request_id,recipient,items,total,mode,status,created_at,updated_at FROM shop_orders ORDER BY created_at DESC").all(),
       sql("SELECT account_id,product_id,months,quantity FROM shop_cart_items ORDER BY product_id,months").all()
     ]);
-    const s={schema:1,brandRevision:1,version:0,orders:orders.results.map(o=>({...o,items:JSON.parse(o.items),
-      paidAt:purchased(o)?o.updated_at:null})),carts:{},members:{},wallet:[],inventory:[],logs:[],payment:{},appearance:defaults,vouchers:[]};
+    const s={schema:1,brandRevision:1,version:0,orders:orders.results.map(o=>({...o,items:decodeOrderItems(o.items),
+      paidAt:purchased(o)?o.updated_at:null})),carts:{},members:{},wallet:[],topups:[],inventory:[],logs:[],payment:{},appearance:defaults,vouchers:[]};
     for(const {account_id,...item} of cart.results) (s.carts[account_id]??=[]).push(item);
     return s;
   }
@@ -60,8 +100,10 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
     if(!obj) return {state:await initial(),etag:null};
     const bytes=new Uint8Array(await obj.arrayBuffer());
     const clear=await crypto.subtle.decrypt(parameters(bytes.slice(0,12)),key,bytes.slice(12));
-    const state=JSON.parse(new TextDecoder().decode(clear));
-    if(state.schema!==1) fail("store_unavailable",503);
+    let state;
+    try { state=JSON.parse(new TextDecoder().decode(clear)); }
+    catch { fail("store_unavailable",503); }
+    normalizeState(state);
     // Apply the requested shop rename once to existing snapshots. The next
     // normal conditional write persists it along with any other settings.
     if(!state.brandRevision){
@@ -98,13 +140,97 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
   function audit(s,actor,action,target,note){
     s.logs.unshift({id:uid(),actor:actor.email,actorId:actor.id,action,target,reason:note,created_at:now()});
   }
-  function wallet(s,id,delta,kind,note,actor,order=""){
+  function wallet(s,id,delta,kind,note,actor,order="",reference=""){
     const user=current(s,id);
     const balance=user.balance+delta;
     if(balance<0) fail("insufficient_balance",409);
     user.balance=amount(balance,0,Number.MAX_SAFE_INTEGER);
     if(kind==="deposit") user.deposit=amount(user.deposit+delta,0,Number.MAX_SAFE_INTEGER);
-    s.wallet.unshift({id:uid(),userId:id,delta,kind,reason:note,actor:actor.email,order,balance,created_at:now()});
+    s.wallet.unshift({id:uid(),userId:id,delta,kind,reason:note,actor:actor.email,order,balance,created_at:now(),
+      ...(reference?{reference}:{})});
+  }
+  const receipt=({id,amount,status,created_at,reviewedAt,reason})=>({id,amount,status,created_at,reviewedAt,reason});
+  const pendingFor=(s,id)=>s.topups.find(r=>r.userId===id&&r.status==="pending");
+  function customerWallet(s,id){
+    const {balance,deposit}=member(s,id);
+    return {scope:id,balance,deposit,
+      topups:s.topups.filter(r=>r.userId===id).map(receipt),
+      history:s.wallet.filter(r=>r.userId===id).map(({actor,userId,...record})=>record)};
+  }
+  // The signed-in account owns the request. Only an admin review can post the credit.
+  async function requestTopup(s,row,b){
+    const id=row.id;
+    if(b.action==="cancel"){
+      const entry=s.topups.find(r=>r.userId===id&&r.id===b.id);
+      if(!entry||entry.status!=="pending")fail("topup_changed",409);
+      await transaction(d=>{
+        entry.status="cancelled";
+        entry.reviewedAt=now();
+        d.version++;
+      });
+    }else{
+      if(b.action!=="request")fail("invalid_action");
+      if(!uuid(b.requestId))fail("request_id");
+      const value=amount(b.amount,1);
+      const existing=s.topups.find(r=>r.userId===id&&r.requestId===b.requestId);
+      if(existing){
+        if(existing.amount!==value)fail("topup_changed",409);
+        return json(customerWallet(s,id));
+      }
+      if(pendingFor(s,id))fail("topup_pending",409);
+      // Bound growth from repeated creation and cancellation in the shared document.
+      if(s.topups.filter(r=>r.userId===id&&r.created_at>now()-600).length>=10)fail("too_many",429);
+      await transaction(d=>{
+        let code;
+        do {code="NAP-"+uid().replaceAll("-","").slice(0,12).toUpperCase();}
+        while(d.topups.some(r=>r.id===code));
+        d.topups.unshift({id:code,userId:id,requestId:b.requestId,status:"pending",amount:value,created_at:now()});
+        d.version++;
+      });
+    }
+    return json(customerWallet(s,id));
+  }
+  function reviewTopup(s,actor,b,users){
+    const entry=s.topups.find(r=>r.id===b.id);
+    if(!entry||entry.status!=="pending")fail("topup_changed",409);
+    const user=users.find(u=>u.id===entry.userId);
+    if(!user)fail("user_missing",404);
+    if(b.action==="approve"){
+      active(s,user.id);
+      if(b.amount!==entry.amount||b.userId!==entry.userId)fail("topup_changed",409);
+      wallet(s,user.id,amount(entry.amount,1),"deposit","Nạp xu · "+entry.id,actor,"",entry.id);
+      entry.status="approved";
+    }else if(b.action==="reject"){
+      entry.reason=reason(b);
+      entry.status="rejected";
+    }else fail("invalid_action");
+    entry.reviewedAt=now();
+    audit(s,actor,"topup_"+entry.status,user.email+" · "+entry.id+" · "+entry.amount+" xu",entry.reason||"Đã đối chiếu yêu cầu nạp thử");
+  }
+  function walletList(s,users,params){
+    const byId=new Map(users.map(user=>[user.id,user]));
+    const q=text(params.q,255).toLowerCase();
+    const matches=(...parts)=>!q||parts.some(v=>v?.toLowerCase().includes(q));
+    const pending=s.topups.filter(r=>r.status==="pending");
+    const today=day(now());
+    const totals={balance:users.reduce((sum,u)=>sum+u.balance,0),pending:pending.length,
+      pendingAmount:pending.reduce((sum,r)=>sum+r.amount,0),
+      deposited:s.wallet.reduce((sum,r)=>sum+(r.kind==="deposit"&&day(r.created_at)===today?r.delta:0),0)};
+    if(params.section==="balances"){
+      return {totals,...pages(users.filter(u=>matches(u.name,u.email)),params.page)};
+    }
+    const history=params.section==="history";
+    const records=history?s.wallet:[...pending,...s.topups.filter(r=>r.status!=="pending")];
+    const info=pages(records.filter(r=>{
+      const u=byId.get(r.userId);
+      return (!params.status||params.status===(history?r.kind:r.status))&&matches(u?.email,u?.name,r.id,r.reference,r.order);
+    }),params.page);
+    const rows=info.rows.map(r=>{
+      const u=byId.get(r.userId);
+      return {...(history?r:receipt(r)),userId:r.userId,email:u?.email,name:u?.name,provider:u?.provider,
+        currentBalance:u?.balance,blocked:!u||u.banned};
+    });
+    return {totals,...info,rows};
   }
   async function profiles(s) {
     const rows=await sql("SELECT id,email,display_name,created_at,site_user,CASE WHEN password_hash IS NOT NULL THEN 'password' ELSE provider END AS provider FROM shop_accounts ORDER BY created_at DESC").all();
@@ -117,8 +243,42 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
     for(const a of (await read()).inventory) if(a.status==="Live") counts.set(a.sku,(counts.get(a.sku)||0)+1);
     return counts;
   }
+  function transferId(s){
+    let id;
+    do {
+      const random=crypto.getRandomValues(new Uint32Array(2));
+      id="DH"+Array.from(random,n=>String(1000000+n%9000000)).join("");
+    } while(s.orders.some(o=>o.id===id));
+    return id;
+  }
+  const paymentState=o=>({
+    paymentStatus:purchased(o)?"PAID":o.status.toUpperCase(),
+    canTransfer:o.mode==="vietqr"&&o.status==="pending"&&transfer.mode==="vietqr"&&
+      !!o.bank&&Object.keys(transfer.bank).every(k=>o.bank[k]===transfer.bank[k])
+  });
+  async function settle(event){
+    const s=await read();
+    const o=s.orders.find(order=>order.id===event.orderId);
+    if(!o || o.mode!=="vietqr" || o.status!=="pending" || o.sepay ||
+      o.bank?.accountNo!==event.accountNo || o.bank.gateway.toLowerCase()!==event.gateway.toLowerCase() ||
+      !Number.isSafeInteger(o.total) || o.total<1 || event.amount<o.total ||
+      s.orders.some(other=>other.sepay?.id===event.id)) return;
+    // read() and transaction() share the same ETag. A competing change fails the
+    // conditional write, so the provider can retry against a fresh snapshot.
+    await transaction(d=>{
+      o.sepay={id:event.id,amount:event.amount};
+      o.status="paid";
+      o.paidAt=o.updated_at=now();
+      d.version++;
+      audit(d,{id:"sepay",email:"SePay"},"paid",o.id,"Giao dịch "+event.id+" · "+event.amount+" VND");
+    });
+  }
   const orderInfo=(s,o)=>{
-    const {request_id,account_id,...data}=o;
+    const {request_id,account_id,sepay,bank,...data}=o;
+    if(o.mode==="vietqr"){
+      Object.assign(data,paymentState(o));
+      if(data.canTransfer) data.bank={...bank};
+    }
     return {...data,delivery:delivered(s,o).map(({id,login,sku,title})=>({id,login,sku,title}))};
   };
   const userOrders=(s,id)=>s.orders.filter(o=>o.account_id===id);
@@ -165,13 +325,14 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
     const params=new URL(req.url).searchParams;
     if(req.method==="GET"){
       if(path==="cart") return json(await cartView(id,cart()));
-      if(path==="wallet") return json({balance:member(s,id).balance,deposit:member(s,id).deposit,
-        history:s.wallet.filter(x=>x.userId===id).map(({actor,userId,...record})=>record)});
+      if(path==="wallet") return json(customerWallet(s,id));
       if(path!=="orders") fail("method",405);
       const code=params.get("order"), own=userOrders(s,id);
       if(code){
         const order=own.find(o=>o.id===code);
         if(!order) fail("order_missing",404);
+        if(params.get("statusOnly")==="1"&&paymentState(order).canTransfer)
+          return json({order:{id:order.id,status:order.status,...paymentState(order)}});
         return json({order:orderInfo(s,order)});
       }
       const {rows,...info}=pages(own,params.get("page"),8);
@@ -181,6 +342,7 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
     const b=await readJSON(req);
     if(path==="delivery") return json(reveal(s,b.id,b.deliveryId,id));
     if(b.scope!==id) fail("account_changed",409);
+    if(path==="wallet")return requestTopup(s,row,b);
     if(path==="cart"){
       const {productId,months,action}=b;
       if(typeof productId!=="string" || !Number.isSafeInteger(months) ||
@@ -212,12 +374,20 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
     if(!view.canCheckout) fail("stock_changed",409);
     if(!view.count||b.quote!==JSON.stringify(view.items)) fail("cart_changed",409);
     const prices=quote(s,id,view.subtotal,b.code);
-    if(path==="quote") return json(prices);
+    if(path==="quote") return json({...prices,transferMode:transfer.mode});
     if(prices.total!==(b.total??view.subtotal)) fail("cart_changed",409);
+    if(b.wallet!==true && prices.total && (transfer.mode==="unavailable" ||
+      (b.transferMode!==undefined && b.transferMode!==transfer.mode))) fail("payment_unavailable",503);
     const time=now();
     const order={id:"DA-"+uid().replaceAll("-","").slice(0,12).toUpperCase(),account_id:id,
       request_id:b.requestId,recipient:b.recipient,mode:"demo",status:"pending",created_at:time,updated_at:time,
       items:view.items.map(i=>({...i,name:i.name||catalog[i.productId].name})),...prices};
+    if(b.wallet!==true && !prices.total && transfer.mode!=="demo"){
+      Object.assign(order,{mode:"voucher",status:"paid",paidAt:time});
+    } else if(b.wallet!==true && transfer.mode==="vietqr"){
+      amount(prices.total,1,9999999999999);
+      Object.assign(order,{id:transferId(s),mode:"vietqr",bank:transfer.bank});
+    }
     await transaction(d=>{
       // Local stock is held first. The remaining units are handled manually
       // by the seller. The supplier integration never places purchases.
@@ -228,6 +398,8 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
       }
       if(b.wallet===true){
         if(order.total) wallet(d,id,-order.total,"purchase","Mua hàng thử nghiệm · "+order.id,row,order.id);
+        // Invalidate balance previews in admin forms opened before this purchase.
+        if(order.total)d.version++;
         order.status="paid";order.paidAt=time;
       }
       if(prices.voucherId) d.vouchers.find(v=>v.id===prices.voucherId).used++;
@@ -268,15 +440,21 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
     }
     for(const x of s.wallet) if(x.kind==="deposit"){
       collect("deposit",x.created_at,x.delta);
-      recent.push({id:x.id,subject:users.get(x.userId)?.email,amount:x.delta,created_at:x.created_at,event:"Nạp tiền",status:"completed"});
+      recent.push({id:x.reference||x.id,subject:users.get(x.userId)?.email,amount:x.delta,created_at:x.created_at,event:"Nạp tiền",status:"completed"});
     }
     for(const o of s.orders){
       if(day(o.created_at)===today) kpi.orders++;
       if(day(o.created_at).startsWith(month)) kpi.monthOrders++;
       if(purchased(o)) collect("sales",o.paidAt||o.created_at,o.total);
-      recent.push({id:o.id,subject:users.get(o.account_id)?.email,amount:o.total,created_at:o.created_at,event:"Mua tài khoản",status:o.status});
+      const event=o.mode==="vietqr"?"Mua qua VietQR":o.mode==="voucher"?"Giảm toàn bộ":"Đơn thử nghiệm";
+      recent.push({id:o.id,subject:users.get(o.account_id)?.email,amount:o.total,created_at:o.created_at,event,status:o.status});
     }
-    return {kpi,series,recent:recent.sort(byTime).slice(0,10),low:inventory.filter(t=>t.visible&&(t.quantity??0)<5)};
+    const visible=inventory.filter(t=>t.visible);
+    const pending=s.topups.filter(r=>r.status==="pending");
+    const queue={topups:pending.length,orders:s.orders.filter(o=>o.status==="pending").length,
+      paid:s.orders.filter(o=>o.status==="paid").length,warranty:s.orders.filter(o=>o.status==="warranty").length};
+    return {kpi,series,queue,recent:recent.sort(byTime).slice(0,10),
+      unchecked:visible.filter(t=>t.quantity==null).length,low:visible.filter(t=>t.quantity!=null&&t.quantity<5)};
   }
   function fulfill(s,o){
     if(delivered(s,o).length) fail("order_changed",409);
@@ -292,10 +470,10 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
   }
   function changeOrder(s,actor,b){
     const o=s.orders.find(o=>o.id===b.id);
-    if(!o||o.status!==b.from||o.mode!=="demo") fail("order_changed",409);
+    if(!o||o.status!==b.from||!["demo","vietqr","voucher"].includes(o.mode)) fail("order_changed",409);
     const action=b.action;
     let note=text(b.reason,300),target=o.id;
-    if(action==="paid"&&o.status==="pending"){
+    if(action==="paid"&&o.mode==="demo"&&o.status==="pending"){
       o.paidAt=now();o.status="paid";note="Xác nhận thanh toán thử nghiệm";
     } else if(action==="cancelled"&&o.status==="pending"){
       o.status="cancelled";note=note||"Hủy đơn chờ thanh toán";
@@ -317,7 +495,7 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
       Object.assign(next,{order:o.id,status:"Delivered",assigned:now()});
       target+=" · "+old.login+" → "+next.login;
       o.status="exchanged";
-    } else if(action==="refund"&&purchased(o)){
+    } else if(action==="refund"&&o.mode==="demo"&&purchased(o)){
       note=reason(b);
       wallet(s,o.account_id,o.total,"refund",note,actor,o.id);
       for(const a of delivered(s,o)) a.status="Die";
@@ -337,6 +515,7 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
     const profile=current(s,u.id),note=reason(b);
     let target=u.email;
     if(["deposit","credit","debit"].includes(b.action)){
+      if(b.action==="deposit"&&pendingFor(s,u.id))fail("topup_pending",409);
       const delta=amount(b.amount,1)*(b.action==="debit"?-1:1);
       wallet(s,u.id,delta,b.action,note,actor);
       target+=" · "+delta+" xu";
@@ -431,11 +610,11 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
     const s=await read();
     checkAdmin(s,actor);
     const params=Object.fromEntries(new URL(req.url).searchParams);
-    const respond=data=>json({version:s.version,...data});
+    const respond=data=>json({version:s.version,pendingTopups:s.topups.filter(r=>r.status==="pending").length,...data});
     if(req.method==="GET" || (req.method==="POST"&&route==="search")){
       if(route==="settings"){
         const {secret,...payment}=s.payment;
-        return respond({payment,hasSecret:!!secret,appearance:s.appearance,vouchers:s.vouchers});
+        return respond({payment,transferMode:transfer.mode,hasSecret:!!secret,appearance:s.appearance,vouchers:s.vouchers});
       }
       if(route==="logs") return respond(pages(s.logs,params.page,30));
       if(route==="inventory"){
@@ -445,8 +624,11 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
           .map(({password,...info})=>info),params.page)});
       }
       const users=await profiles(s);
+      if(route==="wallet")return respond(walletList(s,users,params));
       if(route==="dashboard"){
-        const inventory=types(s,(await stock.products()).items);
+        // Reading the work queue or switching chart periods shouldn't spend supplier requests.
+        const items=params.refresh==="1"?await stock.products():await stock.cachedProducts();
+        const inventory=types(s,items.items);
         return respond(dashboard(s,users,inventory,params.days==="30"?30:7));
       }
       if(route==="orders"||route==="search") return respond(orderList(s,users,req.method==="POST"?await readJSON(req):params));
@@ -538,12 +720,13 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
       });
       return json(result);
     }
-    const users=route==="members"?await profiles(s):null;
+    const users=route==="members"||route==="wallet"?await profiles(s):null;
     const items=route==="inventory"?(await stock.products()).items:null;
     await transaction(d=>{
       checkAdmin(d,actor);
       if(d.version!==b.version) fail("write_conflict",409);
       switch(route){
+        case "wallet":reviewTopup(d,actor,b,users);break;
         case "members":editUser(d,actor,b,users);break;
         case "orders":changeOrder(d,actor,b);break;
         case "settings":settings(d,actor,b);break;
@@ -554,6 +737,6 @@ export function operations({env,sql,now,fail,json,readJSON,catalog,maxQuantity,s
     });
     return respond({saved:true});
   }
-  return {read,active,summary,admin,checkAdmin,customer,management,stockCounts,
+  return {read,active,summary,admin,checkAdmin,customer,management,stockCounts,settle,
     count:(s,id)=>(s.carts[id]||[]).reduce((n,c)=>n+c.quantity,0)};
 }

@@ -1,5 +1,16 @@
 (() => {
   const header = document.querySelector(".site-header");
+  const backToTop=document.querySelector(".storefront .progress-wrap");
+  if (backToTop) {
+    const update=()=>{ backToTop.hidden=window.scrollY<450; };
+    window.addEventListener("scroll",update,{passive:true});
+    backToTop.addEventListener("click",()=>window.scrollTo({top:0}));
+    update();
+  }
+  for (const actions of document.querySelectorAll(".page-actions")) {
+    actions.setAttribute("role", "region");
+    actions.setAttribute("aria-label", "Hỗ trợ nhanh");
+  }
   const menu = header.querySelector(".site-nav");
   const toggle = header.querySelector(".menu-toggle");
   const help = menu.querySelector(".help-menu");

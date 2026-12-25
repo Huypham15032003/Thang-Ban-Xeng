@@ -26,7 +26,7 @@
   <main class="wrap">
     <div id="notice" role="status">Đang tải giỏ hàng…</div>
     <form id="checkout" hidden>
-      <nav aria-label="Tiến trình"><a href="shop.html#gio-hang">Giỏ hàng</a><span aria-hidden="true">›</span><strong aria-current="step">Thanh toán</strong></nav>
+      <nav aria-label="Tiến trình"><a href="cart.html">Giỏ hàng</a><span aria-hidden="true">›</span><strong aria-current="step">Thanh toán</strong></nav>
       <h1>Thanh toán</h1>
       <div class="columns">
         <section class="information">
@@ -38,15 +38,17 @@
           <label class="method"><input type="radio" name="method" value="transfer" checked>
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 9-5 9 5v1H3V8Zm3 4v5m6-5v5m6-5v5M3 20h18"/></svg>
             <strong>Chuyển khoản ngân hàng</strong>
-            <span>Thử nghiệm</span>
+            <span id="transfer-label">Thử nghiệm</span>
           </label>
           <label class="method"><input type="radio" name="method" value="wallet" id="wallet">
-            <strong>Ví thử nghiệm</strong><span id="balance"></span>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M20 8V5H5a2 2 0 0 0 0 4h16v11H5a2 2 0 0 1-2-2V7m18 6h-5v3h5"/></svg>
+            <strong>Ví xu</strong><span id="balance"></span>
           </label>
-          <p class="hint">Không chuyển tiền thật. Nếu chọn ví, đơn sẽ trừ xu thử nghiệm theo tỷ lệ 1 xu = 1 ₫.</p>
+          <div class="checkout-wallet"><span aria-live="polite" id="wallet-shortfall"></span><a href="account.html#vi-xu" target="_blank" rel="noopener">Nạp xu</a></div>
+          <p class="hint" id="method-hint"></p>
         </section>
         <section class="summary" aria-labelledby="summary-title">
-          <div class="order-pair"><h2 id="summary-title">Đơn hàng</h2><a href="shop.html#gio-hang">Sửa giỏ hàng</a></div>
+          <div class="order-pair"><h2 id="summary-title">Đơn hàng</h2><a href="cart.html">Sửa giỏ hàng</a></div>
           <div id="items"></div>
           <label for="voucher">Mã giảm giá</label>
           <div class="coupon"><input id="voucher" maxlength="40" autocomplete="off" placeholder="Nhập mã nếu có">
@@ -54,17 +56,28 @@
           </div>
           <div id="savings" aria-live="polite"></div>
           <div class="order-pair total"><strong>Tổng cộng</strong><strong id="total"></strong></div>
-          <p>Giá minh họa, chưa thu tiền thật.</p>
+          <p id="payment-note"></p>
           <div id="error" role="alert" hidden></div>
           <button class="primary" id="submit" type="submit">Tạo đơn thử nghiệm <span aria-hidden="true">→</span></button>
         </section>
       </div>
     </form>
     <section class="receipt" id="receipt" hidden aria-labelledby="success">
-      <svg width="56" height="56" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#ddf7ed"/><path d="m14 24 7 7 14-15" stroke="#126342" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <h1 tabindex="-1" id="success">Đã tạo đơn thử nghiệm</h1>
-      <p>Đơn đã được lưu trong tài khoản của bạn. Bạn không cần chuyển tiền.</p>
+      <svg id="receipt-icon" width="56" height="56" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#ddf7ed"/><path d="m14 24 7 7 14-15" stroke="#126342" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h1 tabindex="-1" id="success" aria-live="polite"></h1>
+      <p id="receipt-note"></p>
       <div class="order-pair" id="receipt-head"><strong id="code"></strong></div>
+      <section id="transfer" aria-label="Thông tin chuyển khoản" hidden>
+        <div class="transfer-details">
+          <div class="transfer-qr">
+            <img id="vietqr" width="540" height="640" alt="Mã VietQR của đơn hàng" referrerpolicy="no-referrer">
+            <p id="qr-error" hidden>Không tải được mã QR. Bạn có thể sao chép thông tin để chuyển khoản thủ công.</p>
+          </div>
+          <dl id="bank-lines"></dl>
+        </div>
+        <p role="status" id="copy-result" class="visually-hidden"></p>
+        <p role="status" id="payment-progress"></p>
+      </section>
       <div id="receipt-items"></div>
       <div class="order-pair total"><strong>Tổng cộng</strong><strong id="receipt-total"></strong></div>
       <p id="destination"></p>

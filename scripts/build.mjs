@@ -35,7 +35,9 @@ const inventorySource=(await readFile("worker/inventory.js","utf8"))
   .replace(/^import .*from "\.\.\/web\/assets\/js\/(?:plan-suggestions|catalog-categories)\.js";\r?\n/gm,"")
   .replace("export function inventory", "function inventory");
 const operationsSource=(await readFile("worker/operations.js","utf8")).replace("export function operations", "function operations");
+const sepaySource=(await readFile("worker/sepay.js","utf8")).replace(/^export /gm,"");
 const bundled = source
+  .replace('import { transferConfig, verifySePay, sePayTransfer } from "./sepay.js";',()=>sepaySource)
   .replace('import { operations } from "./operations.js";',()=>operationsSource)
   .replace('import { inventory } from "./inventory.js";',()=>planSuggestionsSource+"\n"+catalogCategoriesSource+"\n"+inventorySource)
   .replace('import { catalog, maxQuantity } from "../web/assets/js/catalog.js";',

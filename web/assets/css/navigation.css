@@ -310,9 +310,7 @@ body:lang(vi) { overflow: clip visible; }
 }
 
 .shop-notice{background:#161c2d;color:#fff;overflow:hidden;padding:9px 0;font:600 15px/1.5 var(--font-primary)}
-.shop-notice span{display:inline-block;white-space:nowrap;animation:shop-message 24s linear infinite}
-.shop-notice:hover span{animation-play-state:paused}
-@keyframes shop-message{from{transform:translateX(90vw)}to{transform:translateX(-100%)}}
+.shop-notice span{display:block;white-space:normal;padding:0 20px;text-align:center}
 @media(prefers-reduced-motion:reduce){.shop-notice span{animation:none;white-space:normal;padding:0 20px}}
 .shop-banner{display:block;width:min(1110px,95%);max-height:340px;object-fit:contain;margin:14px auto}
 .shop-popup{position:fixed;inset:0;margin:auto;width:min(460px,90vw);max-height:86dvh;border:0;border-radius:18px;padding:28px;background:white;color:#151922;overflow-wrap:anywhere}
